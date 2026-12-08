@@ -58,7 +58,9 @@ function requirePermission_(session, permission) {
 /* ---------------- step 1: request an OTP ---------------- */
 
 /**
- * Emails a 6 digit code to a registered, active user.
+ * Emails a sign-in code to a registered, active user. The length comes from
+ * OTP_DIGITS in Settings and is returned to the caller, so the login screen
+ * always draws the right number of boxes.
  *
  * The reply is deliberately identical whether or not the address is
  * registered, so this endpoint cannot be used to discover who has an account.
@@ -67,14 +69,20 @@ function authRequestOtp(payload) {
   var email = str(payload.email).toLowerCase();
   if (!isEmail_(email)) throw new Error('Please enter a valid email address.');
 
-  var generic = { sent: true, message: 'If that address is registered, a code is on its way.' };
+  // `digits` is the same for everybody, so telling the client how many boxes
+  // to draw reveals nothing about whether this address has an account.
+  var generic = {
+    sent: true,
+    digits: otpDigits_(),
+    message: 'If that address is registered, a code is on its way.'
+  };
 
   var user = dbFindBy('User_Master', 'Email', email);
   if (!user || normKey(user['Status']) !== 'active') {
     return generic;
   }
 
-  var code = String(Math.floor(100000 + Math.random() * 900000));
+  var code = randomDigits_(otpDigits_());
   var minutes = num(setting('OTP_VALIDITY_MINUTES', 10)) || 10;
   var expiry = new Date(Date.now() + minutes * 60000);
 
@@ -109,6 +117,19 @@ function authRequestOtp(payload) {
   return generic;
 }
 
+/**
+ * How many digits a sign-in code has. Clamped to 4-8.
+ *
+ * A 4 digit code is 10,000 possibilities against a 6 digit code's 1,000,000.
+ * What keeps that safe is not the length: it is OTP_MAX_ATTEMPTS, which burns
+ * the code after a handful of wrong tries, and OTP_VALIDITY_MINUTES. Lower
+ * either of those guards and the shorter code stops being reasonable.
+ */
+function otpDigits_() {
+  var n = Math.round(num(setting('OTP_DIGITS', 4))) || 4;
+  return Math.min(8, Math.max(4, n));
+}
+
 /* ---------------- step 2: verify and issue a session ---------------- */
 
 function authVerifyOtp(payload) {
@@ -140,8 +161,8 @@ function authVerifyOtp(payload) {
     throw new Error('Too many wrong attempts. Please request a new code.');
   }
 
-  var expiry = new Date(toIsoDate(entry['Expiry']) ? String(entry['Expiry']).replace(' ', 'T') : 0);
-  if (isNaN(expiry.getTime()) || expiry < now) {
+  var expiry = toDateTime_(entry['Expiry']);
+  if (!expiry || expiry.getTime() < now.getTime()) {
     dbUpdate('OTP_Log', entry['OTP ID'], { 'Used': 'TRUE' });
     throw new Error('That code has expired. Please request a new one.');
   }
@@ -171,7 +192,7 @@ function authVerifyOtp(payload) {
  * reading the sheet on every single request.
  */
 function issueToken_(user) {
-  var hours = num(setting('SESSION_HOURS', 12)) || 12;
+  var hours = num(setting('SESSION_HOURS', 48)) || 48;
   var body = {
     e: str(user['Email']).toLowerCase(),
     u: str(user['User ID']),
