@@ -175,16 +175,22 @@ which is exactly why every permission is checked on the server.
 
 ## 8. Publish the site
 
-In the repository on GitHub: **Settings → Pages** → **Source: GitHub Actions**.
+In the repository on GitHub: **Settings → Pages** → **Source: Deploy from a
+branch** → branch **`gh-pages`**, folder **`/ (root)`** → **Save**.
 
 That is the only setting to change. `.github/workflows/pages.yml` does the rest:
-on every push to `main` that touches `frontend/`, it uploads that folder and
-publishes it.
+on every push to `main` that touches `frontend/`, it copies that folder onto the
+`gh-pages` branch, and Pages serves it.
 
-> **Why not "Deploy from a branch"?** A branch source can only serve the
-> repository root or `/docs`. There is no `/frontend` option. Serving the root
-> would publish `backend/` and `docs/` as well, and put the app at
-> `…/frontend/` instead of the root. The workflow avoids both.
+The `gh-pages` branch is written by the workflow. Never edit it by hand — the
+next deployment overwrites it completely.
+
+> **Why a separate branch?** A branch source can only serve the repository root
+> or `/docs`; there is no `/frontend` option, and serving the root would publish
+> `backend/` and `docs/` as well. The obvious alternative,
+> `actions/deploy-pages`, fails on this repository — it still queries the older
+> artifact API and reports *"No artifacts named github-pages were found"* even
+> though the upload succeeded. Pushing a branch has no such moving part.
 
 The first run takes a minute or two. The URL appears on the same page, and
 under **Actions** you can watch the run.
