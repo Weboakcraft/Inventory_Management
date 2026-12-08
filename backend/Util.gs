@@ -57,6 +57,57 @@ function today_() {
 }
 
 /**
+ * Reads a cell that holds a date AND a time, and returns a Date.
+ *
+ * This exists because of a trap. We write timestamps as the text
+ * 'yyyy-MM-dd HH:mm:ss', but setValues() parses what it is given the same way
+ * a person typing into the cell would, so the sheet stores a real date value.
+ * Reading it back gives a Date object, and String() on that produces
+ * 'Mon Dec 08 2026 14:25:57 GMT+0530 (India Standard Time)' — which no amount
+ * of swapping spaces for a T will turn into something `new Date()` can parse.
+ * Treating that failure as "expired" is exactly the bug this fixes.
+ *
+ * Returns null when the value cannot be read as a date, never a wrong guess.
+ */
+function toDateTime_(value) {
+  if (value === null || value === undefined || value === '') return null;
+
+  if (Object.prototype.toString.call(value) === '[object Date]') {
+    return isNaN(value.getTime()) ? null : value;
+  }
+
+  var s = String(value).trim();
+  var m = /^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s);
+  if (m) {
+    // Built from parts, so it is read in the script's timezone and not as UTC.
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]),
+                    Number(m[4]), Number(m[5]), Number(m[6] || 0));
+  }
+
+  var d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * A random code of n digits, zero-padded, every digit equally likely.
+ *
+ * Apps Script has no crypto-grade random number generator. getUuid() is a
+ * version 4 UUID, so its hex digits are random; digits above 9 are thrown
+ * away rather than folded with a modulo, which would make 0-5 more likely.
+ */
+function randomDigits_(n) {
+  var out = '';
+  while (out.length < n) {
+    var hex = Utilities.getUuid().replace(/-/g, '');
+    for (var i = 0; i < hex.length && out.length < n; i += 1) {
+      var v = parseInt(hex.charAt(i), 16);
+      if (v < 10) out += String(v);
+    }
+  }
+  return out;
+}
+
+/**
  * Normalises any date the user or the sheet gives us into 'yyyy-MM-dd'.
  * Accepts a Date, 'yyyy-MM-dd', 'dd/MM/yyyy' and ISO strings.
  * Returns '' when the value cannot be read as a date, never a wrong guess.
