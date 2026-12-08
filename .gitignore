@@ -1,0 +1,45 @@
+# Nothing with real business data or credentials belongs in this repository.
+
+# Local config that points at a real deployment
+.env
+.env.*
+frontend/js/config.local.js
+
+# clasp — holds the script id of a live deployment
+.clasp.json
+.clasprc.json
+
+# Exported or downloaded business data
+*.csv
+*.xlsx
+*.xls
+*.pdf
+*.zip
+data/
+exports/
+backup/
+backups/
+
+# Android signing — a leaked keystore lets anyone publish as us
+*.keystore
+*.jks
+key.properties
+local.properties
+
+# Build output
+build/
+dist/
+node_modules/
+android/app/build/
+android/.gradle/
+*.apk
+*.aab
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
