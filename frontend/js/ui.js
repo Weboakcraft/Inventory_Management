@@ -117,7 +117,7 @@ export function modal({ title, body, footer, wide = false, beforeClose }) {
 
     const bodyEl = backdrop.querySelector('[data-body]');
     if (typeof body === 'string') bodyEl.innerHTML = body;
-    else if (body) bodyEl.appendChild(body );
+    else if (body) bodyEl.appendChild(body);
 
     const footEl = backdrop.querySelector('[data-foot]');
     if (typeof footer === 'string') footEl.innerHTML = footer;
