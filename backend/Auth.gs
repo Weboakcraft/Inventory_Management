@@ -55,6 +55,24 @@ function requirePermission_(session, permission) {
   return true;
 }
 
+/**
+ * Throws unless the session holds at least ONE of these permissions.
+ *
+ * Needed because the same action is open to a broad permission and a narrow
+ * one: a Manager edits any master through 'MASTER', while a Purchase Operator
+ * reaches only vendors, through 'MASTER_VENDOR'. Both are allowed to save a
+ * vendor, so neither permission alone can be the gate.
+ */
+function requireAnyPermission_(session, permissions) {
+  if (!session || !session.email) throw new Error('Please sign in again.');
+
+  var list = permissions || [];
+  for (var i = 0; i < list.length; i++) {
+    if (roleAllows_(session.role, list[i])) return true;
+  }
+  throw new Error('Your role (' + session.role + ') is not allowed to do this.');
+}
+
 /* ---------------- step 1: request an OTP ---------------- */
 
 /**

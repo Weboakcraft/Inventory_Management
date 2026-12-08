@@ -25,9 +25,19 @@ var ROUTES = {
   'auth.verifyOtp':   { fn: authVerifyOtp },
   'auth.me':          { fn: authMe,     perm: 'READ' },
   'auth.logout':      { fn: authLogout, perm: 'READ' },
-  'meta.bootstrap':   { fn: apiBootstrap_, perm: 'READ' }
-  /* Masters, purchase, sales, stock, returns, finance and reports are
-     registered here as each module is built and tested. */
+  'meta.bootstrap':   { fn: apiBootstrap_, perm: 'READ' },
+
+  /* M1 — masters. Reading is open to any signed-in role; writing is checked
+     inside the function against that master's own permissions, because a
+     Purchase Operator may edit vendors but not items. */
+  'masters.list':      { fn: mastersList,      perm: 'READ' },
+  'masters.get':       { fn: mastersGet,       perm: 'READ' },
+  'masters.options':   { fn: mastersOptions,   perm: 'READ' },
+  'masters.save':      { fn: mastersSave,      perm: 'READ' },
+  'masters.setStatus': { fn: mastersSetStatus, perm: 'READ' }
+
+  /* Purchase, sales, stock, returns, finance and reports are registered here
+     as each module is built and tested. */
 };
 
 function doGet(e) {
