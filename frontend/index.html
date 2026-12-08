@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#ffffff" />
+<meta name="description" content="Oakcraft Inventory Management System" />
+<meta name="color-scheme" content="light dark" />
+
+<title>Oakcraft — Inventory Management</title>
+
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="assets/icon.svg" />
+
+<link rel="preconnect" href="https://script.google.com" crossorigin />
+<link rel="dns-prefetch" href="https://script.google.com" />
+
+<link rel="stylesheet" href="css/tokens.css" />
+<link rel="stylesheet" href="css/base.css" />
+<link rel="stylesheet" href="css/components.css" />
+<link rel="stylesheet" href="css/layout.css" />
+
+<script>
+  /* Apply the saved theme before the first paint, so the screen never
+     flashes white on a dark-mode device. */
+  (function () {
+    try {
+      var mode = localStorage.getItem('oc_ims_theme');
+      if (mode === 'light' || mode === 'dark') {
+        document.documentElement.setAttribute('data-theme', mode);
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+    } catch (e) {
+      document.documentElement.removeAttribute('data-theme');
+    }
+  })();
+</script>
+</head>
+
+<body>
+  <div id="root">
+    <!-- Shown until the app module takes over. -->
+    <div class="login-screen">
+      <div class="login-card" style="text-align:center">
+        <div class="brand-mark" style="width:46px;height:46px;margin:0 auto 16px">OF</div>
+        <div class="muted small">Loading…</div>
+      </div>
+    </div>
+  </div>
+
+  <noscript>
+    <div style="padding:40px;text-align:center;font-family:system-ui">
+      <h2>JavaScript is switched off</h2>
+      <p>This application needs JavaScript. Please enable it and reload the page.</p>
+    </div>
+  </noscript>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

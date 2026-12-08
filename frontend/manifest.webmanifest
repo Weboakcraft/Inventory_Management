@@ -1,0 +1,15 @@
+{
+  "name": "Oakcraft Inventory Management",
+  "short_name": "Oakcraft IMS",
+  "description": "Inventory, purchase and sales management for Oakcraft Furniture",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f9fe",
+  "theme_color": "#155eef",
+  "icons": [
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "assets/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
