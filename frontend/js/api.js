@@ -1,0 +1,209 @@
+/**
+ * api.js — the ONLY file that talks to the backend.
+ *
+ * Every screen calls api.call('something', {...}). Nothing else in the app
+ * knows that the backend happens to be Apps Script, so swapping it for a
+ * different server later means rewriting this one file and nothing else.
+ *
+ * Responsibilities:
+ *   - attach the session token
+ *   - time out a request that hangs
+ *   - retry only failures that are worth retrying
+ *   - never report success unless the server actually confirmed the write
+ */
+
+import { CONFIG, isConfigured } from './config.js';
+
+/** Thrown for every failure, so callers have one thing to catch. */
+export class ApiError extends Error {
+  constructor(message, code, meta) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code || 'ERROR';
+    this.meta = meta || {};
+  }
+}
+
+const listeners = new Set();
+let inFlight = 0;
+
+/** Subscribe to sync state: syncing | synced | failed | offline. */
+export function onSyncChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+function emit(state, detail) {
+  listeners.forEach((fn) => {
+    try { fn(state, detail); } catch (_) { /* a bad listener must not break a save */ }
+  });
+}
+
+/* ---------------- token ---------------- */
+
+export function getToken() {
+  try { return localStorage.getItem(CONFIG.STORAGE.token) || ''; } catch { return ''; }
+}
+
+export function setToken(token) {
+  try {
+    if (token) localStorage.setItem(CONFIG.STORAGE.token, token);
+    else localStorage.removeItem(CONFIG.STORAGE.token);
+  } catch { /* private mode: the session lasts only this tab */ }
+}
+
+export function clearToken() { setToken(''); }
+
+/* ---------------- idempotency ---------------- */
+
+/**
+ * A key that stays the same across retries of ONE user submission.
+ * The backend uses it so a retry after a dropped connection returns the
+ * original batch instead of creating a second one.
+ */
+export function newIdempotencyKey(prefix = 'IDEM') {
+  const rand = (crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`).replace(/-/g, '');
+  return `${prefix}-${rand.slice(0, 24).toUpperCase()}`;
+}
+
+/* ---------------- the call ---------------- */
+
+/** Errors worth retrying: the network, or the server being briefly busy. */
+const RETRYABLE = new Set(['NETWORK', 'TIMEOUT', 'BUSY', 'RATE_LIMIT']);
+
+/**
+ * Calls one backend action.
+ *
+ * @param {string} action   e.g. 'items.list'
+ * @param {object} payload  action arguments
+ * @param {{retry?:boolean, timeoutMs?:number, signal?:AbortSignal}} options
+ * @returns {Promise<any>}  the data field of a successful reply
+ */
+export async function call(action, payload = {}, options = {}) {
+  if (!isConfigured()) {
+    throw new ApiError(
+      'The backend is not connected yet. Paste the Apps Script Web App URL into js/config.js.',
+      'NOT_CONFIGURED'
+    );
+  }
+
+  if (!navigator.onLine) {
+    emit('offline');
+    throw new ApiError('You appear to be offline. Nothing was saved.', 'OFFLINE');
+  }
+
+  const attempts = options.retry === false ? 1 : CONFIG.RETRY.attempts;
+  let lastError;
+
+  inFlight += 1;
+  emit('syncing', { action });
+
+  try {
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        const data = await once(action, payload, options);
+        if (inFlight === 1) emit('synced', { action });
+        return data;
+      } catch (err) {
+        lastError = err;
+
+        const retryable = err instanceof ApiError && RETRYABLE.has(err.code);
+        if (!retryable || attempt === attempts) break;
+
+        // Back off, with jitter, so retries do not arrive together.
+        const wait = CONFIG.RETRY.baseDelayMs * 2 ** (attempt - 1) + Math.random() * 250;
+        emit('pending', { action, attempt, nextInMs: Math.round(wait) });
+        await sleep(wait);
+      }
+    }
+
+    emit('failed', { action, error: lastError?.message });
+    throw lastError;
+  } finally {
+    inFlight -= 1;
+  }
+}
+
+/** One attempt. */
+async function once(action, payload, options) {
+  const controller = new AbortController();
+  const timeoutMs = options.timeoutMs ?? CONFIG.REQUEST_TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort('timeout'), timeoutMs);
+
+  // The caller may also cancel, e.g. when a screen is closed.
+  options.signal?.addEventListener('abort', () => controller.abort('cancelled'), { once: true });
+
+  let response;
+  try {
+    response = await fetch(CONFIG.API_URL, {
+      method: 'POST',
+      // text/plain avoids a CORS preflight, which Apps Script cannot answer.
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, token: getToken(), payload }),
+      redirect: 'follow',
+      signal: controller.signal
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    if (controller.signal.aborted && controller.signal.reason === 'cancelled') {
+      throw new ApiError('Request cancelled.', 'CANCELLED');
+    }
+    if (controller.signal.aborted) {
+      throw new ApiError('The server took too long to answer. Nothing was saved.', 'TIMEOUT');
+    }
+    throw new ApiError('Could not reach the server. Check your connection.', 'NETWORK');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (response.status === 429 || response.status === 503) {
+    throw new ApiError('The server is busy. Trying again.', 'BUSY');
+  }
+  if (!response.ok) {
+    throw new ApiError(`Server returned ${response.status}.`, 'HTTP_' + response.status);
+  }
+
+  const text = await response.text();
+
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // Apps Script serves a sign-in page as HTML when the deployment is not
+    // open to everyone. Say that plainly instead of "unexpected token <".
+    if (text.includes('<!DOCTYPE') || text.includes('accounts.google.com')) {
+      throw new ApiError(
+        'The backend asked for a Google sign-in. Redeploy the Web App with access set to "Anyone".',
+        'DEPLOY_ACCESS'
+      );
+    }
+    throw new ApiError('The server sent a reply the app could not read.', 'BAD_RESPONSE');
+  }
+
+  if (!json || json.ok !== true) {
+    const code = json?.code || 'ERROR';
+    if (code === 'UNAUTHENTICATED') clearToken();
+    throw new ApiError(json?.error || 'The server rejected the request.', code);
+  }
+
+  return json.data;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------------- named endpoints ---------------- */
+
+export const api = {
+  call,
+
+  ping:         () => call('ping', {}, { retry: false, timeoutMs: 15000 }),
+  requestOtp:   (email) => call('auth.requestOtp', { email, userAgent: navigator.userAgent }, { retry: false }),
+  verifyOtp:    (email, otp) => call('auth.verifyOtp', { email, otp }, { retry: false }),
+  me:           () => call('auth.me'),
+  logout:       () => call('auth.logout', {}, { retry: false }),
+  bootstrap:    () => call('meta.bootstrap')
+};
+
+/* Report connection changes as they happen, so the indicator is honest. */
+window.addEventListener('online',  () => emit('synced',  { reason: 'online' }));
+window.addEventListener('offline', () => emit('offline', { reason: 'offline' }));
