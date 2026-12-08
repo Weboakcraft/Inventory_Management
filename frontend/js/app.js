@@ -12,6 +12,7 @@ import {
 } from './ui.js';
 import { renderLogin } from './views/login.js';
 import { renderDashboard } from './views/dashboard.js';
+import { renderItems, renderVendors, renderCustomers } from './views/masters.js';
 
 /** Application state. One object, so nothing reads stale data from elsewhere. */
 export const state = {
@@ -43,9 +44,9 @@ const NAV = [
   { id: 'adjust',    label: 'Adjustments',    icon: '⚖', perm: 'STOCK', soon: true },
 
   { group: 'Masters' },
-  { id: 'items',     label: 'Items',     icon: '◇', perm: 'READ', soon: true },
-  { id: 'vendors',   label: 'Vendors',   icon: '◈', perm: 'READ', soon: true },
-  { id: 'customers', label: 'Customers', icon: '◉', perm: 'READ', soon: true },
+  { id: 'items',     label: 'Items',     icon: '◇', perm: 'READ' },
+  { id: 'vendors',   label: 'Vendors',   icon: '◈', perm: 'READ' },
+  { id: 'customers', label: 'Customers', icon: '◉', perm: 'READ' },
 
   { group: 'Finance' },
   { id: 'payments',  label: 'Payments & Receipts', icon: '₹', perm: 'PAYMENT', soon: true },
@@ -57,7 +58,10 @@ const NAV = [
 
 /** route id -> render function. Modules are added here as they ship. */
 const ROUTES = {
-  dashboard: renderDashboard
+  dashboard: renderDashboard,
+  items:     renderItems,
+  vendors:   renderVendors,
+  customers: renderCustomers
 };
 
 const can = (perm) => {

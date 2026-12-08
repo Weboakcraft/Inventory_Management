@@ -33,16 +33,17 @@ export function renderDashboard(state) {
 
   /* What this build can and cannot do, stated plainly. */
   const ready = [
-    ['Database', 'All 21 tabs created with their headers'],
+    ['Database', 'All 24 tabs created with their headers'],
     ['Sign-in', 'Email code, roles and permissions'],
     ['Stock engine', 'Ledger, snapshot and item history'],
-    ['Audit trail', 'Every action recorded with who and when']
+    ['Audit trail', 'Every action recorded with who and when'],
+    ['Masters', 'Items, vendors and customers — with GST validation']
   ];
 
   const next = [
-    ['Masters', 'Items, vendors and customers'],
     ['Purchase', 'Multi-vendor entry with per-vendor invoices'],
     ['Sales', 'Multi-customer entry'],
+    ['Stock screens', 'Live stock, ledger view and adjustments'],
     ['Returns, payments, reports', 'After the two above are tested']
   ];
 
