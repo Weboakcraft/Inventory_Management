@@ -37,11 +37,11 @@ export function renderDashboard(state) {
     ['Sign-in', 'Email code, roles and permissions'],
     ['Stock engine', 'Ledger, snapshot and item history'],
     ['Audit trail', 'Every action recorded with who and when'],
-    ['Masters', 'Items, vendors and customers — with GST validation']
+    ['Masters', 'Items, vendors and customers — with GST validation'],
+    ['Purchase', 'Multi-vendor entry, per-vendor invoices, stock received']
   ];
 
   const next = [
-    ['Purchase', 'Multi-vendor entry with per-vendor invoices'],
     ['Sales', 'Multi-customer entry'],
     ['Stock screens', 'Live stock, ledger view and adjustments'],
     ['Returns, payments, reports', 'After the two above are tested']
