@@ -4,11 +4,13 @@ Purchase, sales, stock and finance for Oakcraft Furniture.
 A static web app on GitHub Pages, a Google Apps Script API, and Google Sheets
 as the database.
 
+**Live:** https://weboakcraft.github.io/Inventory_Management/
+
 > **Status: M0 — foundation.**
-> The database, sign-in, stock engine and application shell are built and
-> working. Purchase, sales, returns, finance and reports are not written yet.
-> Sections that are not built say so on screen; there are no buttons that look
-> real and do nothing.
+> The database, sign-in, stock engine and application shell are built, and the
+> backend is deployed against the live spreadsheet. Purchase, sales, returns,
+> finance and reports are not written yet. Sections that are not built say so
+> on screen; there are no buttons that look real and do nothing.
 
 ---
 
@@ -63,21 +65,23 @@ docs/        Audit, architecture, schema, API and setup guide
 
 ## Setting it up
 
-Full steps with screenshots: [`docs/05-setup-guide.md`](docs/05-setup-guide.md).
-The short version:
+Full steps: [`docs/05-setup-guide.md`](docs/05-setup-guide.md). The short
+version:
 
 1. Create a blank Google Spreadsheet.
 2. **Extensions → Apps Script**. Paste every file from `backend/`.
-3. Run `setupDatabase()`. It creates all 21 tabs with their headers.
+3. Run `setupDatabase()`. It creates all 24 tabs with their headers.
 4. Fill in your name and email inside `addFirstAdmin()`, run it, then blank them again.
 5. **Deploy → New deployment → Web app**, execute as **Me**, access **Anyone**.
 6. Copy the `/exec` URL into `API_URL` in `frontend/js/config.js`.
 7. Commit, then set **Settings → Pages → Deploy from a branch → `gh-pages` /
    (root)**.
 
-`setupDatabase()` only adds what is missing. It never deletes a tab, clears a
-row or overwrites a header, so it is safe to re-run after an upgrade. It writes
-headers only — no sample or dummy data is ever inserted.
+`setupDatabase()` only adds what is missing. It never clears a row or
+overwrites a header, so it is safe to re-run after an upgrade. It writes
+headers only — no sample or dummy data is ever inserted. The one thing it does
+remove is the default `Sheet1`, and only while that tab is still completely
+empty.
 
 ---
 
@@ -137,7 +141,7 @@ Change a value there and it changes everywhere.
 | M6 | Payments, receipts, outstanding | |
 | M7 | Dashboard KPIs and charts | |
 | M8 | Reports and exports | |
-| M9 | GitHub Pages release and Android APK | |
+| M9 | Android APK | |
 
 Each module is finished and tested before the next one starts.
 
@@ -147,4 +151,4 @@ Each module is finished and tested before the next one starts.
 
 This repository is public. It holds code only. Vendor names, customer details,
 rates, stock figures and documents live in Google Sheets and Google Drive and
-are never committed here.
+are never committed here. The spreadsheet id is not in this repository either.
