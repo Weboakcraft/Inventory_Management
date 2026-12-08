@@ -137,7 +137,16 @@ Open the `Settings` tab and fill the `Value` column:
 | `VALUATION_METHOD` | `WEIGHTED_AVERAGE` or `FIFO` |
 | `ALLOW_NEGATIVE_STOCK` | `FALSE` — recommended |
 
-Leave the rest at their defaults.
+Leave the rest at their defaults. Two of them decide how signing in feels:
+
+| Key | Default | What it does |
+|---|---|---|
+| `OTP_DIGITS` | `4` | digits in the emailed code, 4 to 8 |
+| `SESSION_HOURS` | `48` | how long a sign-in lasts before the code is needed again |
+
+A 4 digit code is 10,000 possibilities, not a million. What keeps it safe is
+`OTP_MAX_ATTEMPTS` (5 wrong tries and the code is burnt) and
+`OTP_VALIDITY_MINUTES` (10). Raise `OTP_DIGITS` if you ever loosen either.
 
 ---
 
@@ -209,8 +218,10 @@ next deployment overwrites it completely.
 The first run takes a minute or two. The URL appears on the same page, and
 under **Actions** you can watch the run.
 
-Open it. You should get the sign-in screen, enter your email, receive a
-six-digit code, and land on the dashboard.
+Open it. You should get the sign-in screen, enter your email, receive a code by
+email, and land on the dashboard. How many digits the code has is whatever
+`OTP_DIGITS` says, and the screen draws exactly that many boxes because the
+backend tells it the number.
 
 ---
 
