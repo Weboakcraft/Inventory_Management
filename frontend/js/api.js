@@ -217,7 +217,24 @@ export const api = {
     call('masters.save', { entity, id, values }, { retry: false }),
 
   mastersSetStatus: (entity, id, status) =>
-    call('masters.setStatus', { entity, id, status }, { retry: false })
+    call('masters.setStatus', { entity, id, status }, { retry: false }),
+
+  /* M2 — purchase. */
+  purchaseList:    (opts = {}) => call('purchase.list', opts),
+  purchaseGet:     (id) => call('purchase.get', { id }),
+  purchaseOptions: () => call('purchase.options'),
+
+  /**
+   * Saves one submission. No retry here: a save that times out may already
+   * have reached the sheet, and sending it again could buy the same stock
+   * twice. The idempotency key inside the payload is the second guard — if a
+   * retry does happen, the server returns the original batch instead of
+   * creating another.
+   */
+  purchaseSave: (payload) => call('purchase.save', payload, { retry: false, timeoutMs: 120000 }),
+
+  purchaseCancel: (id, reason) =>
+    call('purchase.cancel', { id, reason }, { retry: false })
 };
 
 /* Report connection changes as they happen, so the indicator is honest. */
