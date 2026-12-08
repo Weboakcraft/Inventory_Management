@@ -11,7 +11,7 @@
 
 export const CONFIG = {
   /** Apps Script Web App URL, ending in /exec. */
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycby23-S-OtisQWA5j_C5Ts76hfuRIJEADFEaGz7kPajUSjTYJQCL5PA6WIYPbkVExgny/exec',
 
   /** Shown before the backend replies with the real company name. */
   APP_NAME: 'Inventory Management',
