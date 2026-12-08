@@ -175,15 +175,19 @@ which is exactly why every permission is checked on the server.
 
 ## 8. Publish the site
 
-In the repository on GitHub: **Settings → Pages**.
+In the repository on GitHub: **Settings → Pages** → **Source: GitHub Actions**.
 
-| Field | Value |
-|---|---|
-| Source | Deploy from a branch |
-| Branch | `main` |
-| Folder | `/frontend` |
+That is the only setting to change. `.github/workflows/pages.yml` does the rest:
+on every push to `main` that touches `frontend/`, it uploads that folder and
+publishes it.
 
-Save. First build takes a minute or two. The URL appears on the same page.
+> **Why not "Deploy from a branch"?** A branch source can only serve the
+> repository root or `/docs`. There is no `/frontend` option. Serving the root
+> would publish `backend/` and `docs/` as well, and put the app at
+> `…/frontend/` instead of the root. The workflow avoids both.
+
+The first run takes a minute or two. The URL appears on the same page, and
+under **Actions** you can watch the run.
 
 Open it. You should get the sign-in screen, enter your email, receive a
 six-digit code, and land on the dashboard.
@@ -213,7 +217,7 @@ update the live URL; this is the single most common mistake.
 
 Keep the same deployment so the `/exec` URL never changes.
 
-**Frontend** — commit to `main`. Pages rebuilds on its own.
+**Frontend** — commit to `main`. The Pages workflow redeploys on its own.
 
 **A new column** — add it in `backend/Schema.gs`, deploy, then run
 `setupDatabase()` once more.

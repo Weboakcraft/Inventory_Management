@@ -54,6 +54,9 @@ frontend/    Static site. Deployed to GitHub Pages.
     views/     one file per screen
 
 docs/        Audit, architecture, schema, API and setup guide
+
+.github/workflows/
+  pages.yml    publishes frontend/ to GitHub Pages on every push to main
 ```
 
 ---
@@ -69,7 +72,7 @@ The short version:
 4. Fill in your name and email inside `addFirstAdmin()`, run it, then blank them again.
 5. **Deploy → New deployment → Web app**, execute as **Me**, access **Anyone**.
 6. Copy the `/exec` URL into `API_URL` in `frontend/js/config.js`.
-7. Commit, and enable GitHub Pages on the `main` branch.
+7. Commit, then set **Settings → Pages → Source: GitHub Actions**.
 
 `setupDatabase()` only adds what is missing. It never deletes a tab, clears a
 row or overwrites a header, so it is safe to re-run after an upgrade. It writes
