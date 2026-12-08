@@ -1,0 +1,145 @@
+/**
+ * Api.gs — the single HTTP entry point.
+ *
+ * The frontend calls this Web App with a JSON body:
+ *   { action: 'items.list', token: '…', payload: { … } }
+ *
+ * Writes are sent as POST with Content-Type text/plain, which avoids the CORS
+ * preflight that Apps Script cannot answer.
+ *
+ * Every reply has the same shape:
+ *   success -> { ok: true,  data: … }
+ *   failure -> { ok: false, error: 'readable message', code: 'ERROR' }
+ */
+
+/** Actions callable without a session. */
+var PUBLIC_ACTIONS = ['ping', 'auth.requestOtp', 'auth.verifyOtp'];
+
+/**
+ * action -> { fn, perm }
+ * perm is the permission the caller's role must hold. Omit for public actions.
+ */
+var ROUTES = {
+  'ping':             { fn: function () { return apiPing_(); } },
+  'auth.requestOtp':  { fn: authRequestOtp },
+  'auth.verifyOtp':   { fn: authVerifyOtp },
+  'auth.me':          { fn: authMe,     perm: 'READ' },
+  'auth.logout':      { fn: authLogout, perm: 'READ' },
+  'meta.bootstrap':   { fn: apiBootstrap_, perm: 'READ' }
+  /* Masters, purchase, sales, stock, returns, finance and reports are
+     registered here as each module is built and tested. */
+};
+
+function doGet(e) {
+  // Browsers hitting the URL directly, and uptime checks, land here.
+  return jsonOut(apiPing_withEnvelope_());
+}
+
+function doPost(e) {
+  var body = {};
+  try {
+    body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  } catch (err) {
+    return jsonOut(fail('Request body was not valid JSON.', 'BAD_REQUEST'));
+  }
+  return jsonOut(handleAction_(body));
+}
+
+/** Routes one request. Never throws; always returns the envelope. */
+function handleAction_(body) {
+  var action = str(body.action);
+  var payload = body.payload || {};
+  var startedAt = Date.now();
+
+  try {
+    if (!action) return fail('No action was given.', 'BAD_REQUEST');
+
+    var route = ROUTES[action];
+    if (!route) return fail('Unknown action: ' + action, 'UNKNOWN_ACTION');
+
+    var session = null;
+    if (PUBLIC_ACTIONS.indexOf(action) === -1) {
+      session = sessionFromToken(body.token);
+      if (!session) return fail('Your session has ended. Please sign in again.', 'UNAUTHENTICATED');
+      if (route.perm) requirePermission_(session, route.perm);
+    }
+
+    var data = route.fn(payload, session);
+    return ok(data);
+
+  } catch (err) {
+    // The user sees a readable sentence; the full trace stays in the log.
+    Logger.log('[' + action + '] ' + (err && err.stack ? err.stack : err));
+    return fail((err && err.message) || 'Something went wrong.', 'ERROR');
+  } finally {
+    if (Date.now() - startedAt > 20000) {
+      Logger.log('SLOW action ' + action + ': ' + (Date.now() - startedAt) + 'ms');
+    }
+  }
+}
+
+/* ---------------- basic actions ---------------- */
+
+/** Health check. Confirms the script is deployed and bound to a database. */
+function apiPing_() {
+  var tabs = Object.keys(SCHEMA);
+  var present = ss_().getSheets().map(function (s) { return s.getName(); });
+  var missing = tabs.filter(function (t) { return present.indexOf(t) === -1; });
+
+  return {
+    service: 'Oakcraft IMS API',
+    version: API_VERSION,
+    serverTime: nowStamp_(),
+    financialYear: currentFinancialYear(),
+    database: {
+      spreadsheetId: ss_().getId(),
+      tabsExpected: tabs.length,
+      tabsMissing: missing,
+      ready: missing.length === 0
+    }
+  };
+}
+
+function apiPing_withEnvelope_() {
+  try {
+    return ok(apiPing_());
+  } catch (err) {
+    return fail((err && err.message) || 'Not configured.', 'NOT_READY');
+  }
+}
+
+/**
+ * Everything the app needs on load: who you are, your company, your lists.
+ * One call instead of six.
+ */
+function apiBootstrap_(payload, session) {
+  var user = dbFindBy('User_Master', 'Email', session.email);
+
+  return {
+    apiVersion: API_VERSION,
+    user: publicUser_(user),
+    company: {
+      name:      setting('COMPANY_NAME', 'Oakcraft Furniture'),
+      address:   setting('COMPANY_ADDRESS', ''),
+      gstin:     setting('COMPANY_GSTIN', ''),
+      state:     setting('COMPANY_STATE', ''),
+      stateCode: setting('COMPANY_STATE_CODE', '')
+    },
+    config: {
+      financialYear:      setting('FINANCIAL_YEAR', currentFinancialYear()),
+      valuationMethod:    setting('VALUATION_METHOD', 'WEIGHTED_AVERAGE'),
+      allowNegativeStock: settingBool('ALLOW_NEGATIVE_STOCK', 'FALSE'),
+      defaultLocation:    setting('DEFAULT_LOCATION', 'MAIN'),
+      pageSize:           num(setting('PAGE_SIZE', 50))
+    },
+    lists: {
+      movementTypes: Object.keys(MOVEMENT_TYPES).map(function (k) {
+        return { code: k, label: MOVEMENT_TYPES[k].label, direction: MOVEMENT_TYPES[k].direction };
+      }),
+      roles: ROLES,
+      locations: dbFilter('Locations', function (r) { return normKey(r['Status']) === 'active'; })
+        .map(function (r) { return { id: str(r['Location ID']), name: str(r['Location Name']) }; })
+    },
+    serverTime: nowStamp_()
+  };
+}
