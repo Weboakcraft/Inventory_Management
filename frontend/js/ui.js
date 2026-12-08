@@ -92,8 +92,15 @@ export function toast(message, kind = 'info', ms = 4200) {
 
 /* ---------------- dialogs ---------------- */
 
-/** Modal with custom content. Resolves with whatever close(value) is given. */
-export function modal({ title, body, footer, wide = false }) {
+/**
+ * Modal with custom content. Resolves with whatever close(value) is given.
+ *
+ * `beforeClose` is asked first whenever the user dismisses the modal — the ×,
+ * Escape, or a click outside. Returning false keeps it open. This is how a
+ * half-filled form avoids being thrown away by a stray click; code that calls
+ * close(value) itself has already decided, so it is not asked.
+ */
+export function modal({ title, body, footer, wide = false, beforeClose }) {
   return new Promise((resolve) => {
     const backdrop = el(`
       <div class="modal-backdrop" role="dialog" aria-modal="true">
@@ -110,7 +117,7 @@ export function modal({ title, body, footer, wide = false }) {
 
     const bodyEl = backdrop.querySelector('[data-body]');
     if (typeof body === 'string') bodyEl.innerHTML = body;
-    else if (body) bodyEl.appendChild(body);
+    else if (body) bodyEl.appendChild(body );
 
     const footEl = backdrop.querySelector('[data-foot]');
     if (typeof footer === 'string') footEl.innerHTML = footer;
@@ -122,10 +129,15 @@ export function modal({ title, body, footer, wide = false }) {
       backdrop.remove();
       resolve(value);
     };
-    const onKey = (e) => { if (e.key === 'Escape') close(undefined); };
+    /** A dismissal the user triggered, which beforeClose may refuse. */
+    const dismiss = async () => {
+      if (beforeClose && (await beforeClose()) === false) return;
+      close(undefined);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') dismiss(); };
 
-    backdrop.querySelector('[data-close]').onclick = () => close(undefined);
-    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(undefined); });
+    backdrop.querySelector('[data-close]').onclick = dismiss;
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismiss(); });
     document.addEventListener('keydown', onKey);
 
     document.body.appendChild(backdrop);

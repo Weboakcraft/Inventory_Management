@@ -201,7 +201,23 @@ export const api = {
   verifyOtp:    (email, otp) => call('auth.verifyOtp', { email, otp }, { retry: false }),
   me:           () => call('auth.me'),
   logout:       () => call('auth.logout', {}, { retry: false }),
-  bootstrap:    () => call('meta.bootstrap')
+  bootstrap:    () => call('meta.bootstrap'),
+
+  /* M1 — masters. `entity` is 'items', 'vendors' or 'customers'. */
+  mastersList:    (entity, opts = {}) => call('masters.list', { entity, ...opts }),
+  mastersGet:     (entity, id) => call('masters.get', { entity, id }),
+  mastersOptions: () => call('masters.options'),
+
+  /**
+   * Saves one record. No retry: a save that times out may still have been
+   * written, and sending it again could create a second record. The user is
+   * told to check instead of being quietly duplicated.
+   */
+  mastersSave: (entity, id, values) =>
+    call('masters.save', { entity, id, values }, { retry: false }),
+
+  mastersSetStatus: (entity, id, status) =>
+    call('masters.setStatus', { entity, id, status }, { retry: false })
 };
 
 /* Report connection changes as they happen, so the indicator is honest. */
