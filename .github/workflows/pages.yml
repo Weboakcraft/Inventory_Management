@@ -1,9 +1,15 @@
 # Publishes frontend/ to GitHub Pages.
 #
-# A branch-based Pages source can only serve the repository root or /docs,
-# and the site lives in frontend/. This workflow uploads that folder as the
-# Pages artifact instead, so the site is served from the root of the Pages
-# URL and backend/ and docs/ are never published.
+# A branch-based Pages source can only serve the repository root or /docs, and
+# the site lives in frontend/. So this workflow copies frontend/ onto a
+# dedicated gh-pages branch, and Pages serves that branch's root. backend/ and
+# docs/ are never published.
+#
+# Why not actions/deploy-pages? On this repository it fails with
+# "No artifacts named github-pages were found for this workflow run": the
+# upload step uses the current artifact service while deploy-pages@v4 still
+# queries the older artifact API, so it sees zero artifacts. Pushing a branch
+# has no such moving part.
 #
 # There is no build step: the frontend is plain ES modules.
 
@@ -18,37 +24,45 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
-# One deployment at a time. A queued run is not cancelled, so the last
-# commit pushed is always the one that ends up live.
+# One deployment at a time. A queued run is not cancelled, so the last commit
+# pushed is always the one that ends up live.
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  publish:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fail if the API URL is missing
+      - name: Warn if the API URL is missing
         run: |
           if ! grep -qE "API_URL: *'https://" frontend/js/config.js; then
             echo "::warning::API_URL is empty in frontend/js/config.js."
             echo "::warning::The site will deploy and show the 'Backend not connected' screen."
           fi
 
-      - uses: actions/configure-pages@v5
+      - name: Push frontend/ to gh-pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
 
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: frontend
+          # .nojekyll stops Pages from running Jekyll, which would hide any
+          # file or folder beginning with an underscore.
+          touch frontend/.nojekyll
 
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          cd frontend
+          rm -rf .git
+          git init -q -b gh-pages
+          git config user.name  'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -q -m "Deploy ${GITHUB_SHA} from ${GITHUB_REF_NAME}"
+          git push -q --force \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            gh-pages
+          echo "Pushed $(git rev-parse --short HEAD) to gh-pages."
