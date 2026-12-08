@@ -179,6 +179,32 @@ function stateCodeForSheet_(value) {
   return c.charAt(0) === '0' ? "'" + c : c;
 }
 
+/**
+ * Fields that are identifiers, not quantities. Sheets must keep them exactly
+ * as entered.
+ */
+var SHEET_TEXT_FIELDS = {
+  'Item Code': 1, 'SKU': 1, 'Barcode': 1, 'HSN Code': 1,
+  'Mobile': 1, 'Pincode': 1, 'GSTIN': 1, 'State Code': 1
+};
+
+/**
+ * Prepares one value for the sheet.
+ *
+ * An all-digit identifier is the problem case: setValues() turns '09' into 9
+ * and a 13-digit barcode into 1.95304190635800E+12, so the code that was
+ * scanned is no longer the code stored. A leading apostrophe keeps the text;
+ * it is not part of the value and does not show in the cell.
+ */
+function cellForSheet_(field, value) {
+  if (field === 'State Code') return stateCodeForSheet_(value);
+  if (!SHEET_TEXT_FIELDS[field]) return value;
+
+  var s = str(value);
+  if (s !== '' && !isNaN(Number(s))) return "'" + s;
+  return value;
+}
+
 /* ---------------- validation ---------------- */
 
 var GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[0-9A-Z]{1}Z[0-9A-Z]{1}$/;
@@ -491,7 +517,7 @@ function mastersSave(payload, session) {
     if (isCreate) {
       var record = {};
       Object.keys(values).forEach(function (f) {
-        record[f] = f === 'State Code' ? stateCodeForSheet_(values[f]) : values[f];
+        record[f] = cellForSheet_(f, values[f]);
       });
       record['Created By'] = session.email;
 
@@ -530,7 +556,7 @@ function mastersSave(payload, session) {
         // Compare as text, so 18 and '18' are not treated as a change.
         if (String(was === undefined || was === null ? '' : was).trim() === String(now).trim()) return;
         before[f] = was;
-        changes[f] = f === 'State Code' ? stateCodeForSheet_(now) : now;
+        changes[f] = cellForSheet_(f, now);
       });
 
       if (!Object.keys(changes).length) {
@@ -557,7 +583,7 @@ function mastersSave(payload, session) {
 /**
  * Activates or deactivates a record. This is what we have instead of delete.
  *
- * An inactive item stays in every document that already names it; it simply
+ * An inactive item staus in every document that already names it; it simply
  * stops being offered for new ones.
  */
 function mastersSetStatus(payload, session) {
