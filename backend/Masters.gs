@@ -583,7 +583,7 @@ function mastersSave(payload, session) {
 /**
  * Activates or deactivates a record. This is what we have instead of delete.
  *
- * An inactive item staus in every document that already names it; it simply
+ * An inactive item stays in every document that already names it; it simply
  * stops being offered for new ones.
  */
 function mastersSetStatus(payload, session) {
