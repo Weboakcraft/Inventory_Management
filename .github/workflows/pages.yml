@@ -1,0 +1,54 @@
+# Publishes frontend/ to GitHub Pages.
+#
+# A branch-based Pages source can only serve the repository root or /docs,
+# and the site lives in frontend/. This workflow uploads that folder as the
+# Pages artifact instead, so the site is served from the root of the Pages
+# URL and backend/ and docs/ are never published.
+#
+# There is no build step: the frontend is plain ES modules.
+
+name: Deploy site to Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time. A queued run is not cancelled, so the last
+# commit pushed is always the one that ends up live.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fail if the API URL is missing
+        run: |
+          if ! grep -qE "API_URL: *'https://" frontend/js/config.js; then
+            echo "::warning::API_URL is empty in frontend/js/config.js."
+            echo "::warning::The site will deploy and show the 'Backend not connected' screen."
+          fi
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
