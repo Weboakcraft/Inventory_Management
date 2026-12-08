@@ -34,10 +34,19 @@ var ROUTES = {
   'masters.get':       { fn: mastersGet,       perm: 'READ' },
   'masters.options':   { fn: mastersOptions,   perm: 'READ' },
   'masters.save':      { fn: mastersSave,      perm: 'READ' },
-  'masters.setStatus': { fn: mastersSetStatus, perm: 'READ' }
+  'masters.setStatus': { fn: mastersSetStatus, perm: 'READ' },
 
-  /* Purchase, sales, stock, returns, finance and reports are registered here
-     as each module is built and tested. */
+  /* M2 — purchase. Reading is open to any signed-in role; writing needs
+     PURCHASE, which the function checks again itself so the permission cannot
+     be lost by a change to this table alone. */
+  'purchase.list':    { fn: purchaseList,    perm: 'READ' },
+  'purchase.get':     { fn: purchaseGet,     perm: 'READ' },
+  'purchase.options': { fn: purchaseOptions, perm: 'READ' },
+  'purchase.save':    { fn: purchaseSave,    perm: 'PURCHASE' },
+  'purchase.cancel':  { fn: purchaseCancel,  perm: 'PURCHASE' }
+
+  /* Sales, stock, returns, finance and reports are registered here as each
+     module is built and tested. */
 };
 
 function doGet(e) {
