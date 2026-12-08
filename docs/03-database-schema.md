@@ -1,6 +1,6 @@
 # 03 — Database Schema
 
-21 tabs in one Google Spreadsheet. `backend/Schema.gs` is the authoritative
+24 tabs in one Google Spreadsheet. `backend/Schema.gs` is the authoritative
 definition; this page explains the thinking behind it.
 
 `setupDatabase()` creates every tab with its header row and **nothing else**.
