@@ -3,7 +3,9 @@
  *
  * Step 1 asks for the email. The reply is the same whether or not the address
  * is registered, so this screen cannot be used to find out who has an account.
- * Step 2 takes the six digit code.
+ * Step 2 takes the code. How many digits it has is decided by the backend and
+ * returned by requestOtp, so changing OTP_DIGITS in the Settings tab changes
+ * this screen too. The two can never drift apart.
  */
 
 import { api, setToken } from '../api.js';
@@ -52,7 +54,7 @@ export function renderLogin(onSignedIn) {
         </div>
         <button class="btn btn-primary btn-lg btn-block" type="submit">Send sign-in code</button>
         <p class="small muted" style="text-align:center;margin:0">
-          We email a 6 digit code. No password to remember.
+          We email a short numeric code. No password to remember.
         </p>
       </form>
     `);
@@ -83,8 +85,8 @@ export function renderLogin(onSignedIn) {
 
       await withBusy(form.querySelector('button[type=submit]'), async () => {
         try {
-          await api.requestOtp(email);
-          showOtpStep(email);
+          const sent = await api.requestOtp(email);
+          showOtpStep(email, sent?.digits);
         } catch (err) {
           showError(err.message);
         }
@@ -97,7 +99,12 @@ export function renderLogin(onSignedIn) {
 
   /* ---------------- step 2: code ---------------- */
 
-  function showOtpStep(email) {
+  function showOtpStep(email, digitCount) {
+    // Fall back to 4 only if the backend said nothing. Clamped to what the
+    // backend itself allows, so a bad value cannot draw 300 boxes.
+    const n = Math.min(8, Math.max(4, Number(digitCount) || 4));
+    const last = n - 1;
+
     const form = el(`
       <form class="col" style="gap:16px" novalidate>
         <div class="field">
@@ -105,8 +112,8 @@ export function renderLogin(onSignedIn) {
           <div class="small" style="word-break:break-all">${esc(email)}</div>
         </div>
 
-        <div class="otp-boxes" role="group" aria-label="Six digit sign-in code">
-          ${Array.from({ length: 6 }, (_, i) => `
+        <div class="otp-boxes" role="group" aria-label="${n} digit sign-in code">
+          ${Array.from({ length: n }, (_, i) => `
             <input class="otp-box" type="text" inputmode="numeric" maxlength="1"
                    autocomplete="${i === 0 ? 'one-time-code' : 'off'}"
                    aria-label="Digit ${i + 1}" />`).join('')}
@@ -136,27 +143,27 @@ export function renderLogin(onSignedIn) {
       box.addEventListener('input', () => {
         clearError();
         box.value = box.value.replace(/\D/g, '').slice(0, 1);
-        if (box.value && i < 5) boxes[i + 1].focus();
-        if (code().length === 6) form.requestSubmit();
+        if (box.value && i < last) boxes[i + 1].focus();
+        if (code().length === n) form.requestSubmit();
       });
       box.addEventListener('keydown', (e) => {
         if (e.key === 'Backspace' && !box.value && i > 0) boxes[i - 1].focus();
         if (e.key === 'ArrowLeft'  && i > 0) boxes[i - 1].focus();
-        if (e.key === 'ArrowRight' && i < 5) boxes[i + 1].focus();
+        if (e.key === 'ArrowRight' && i < last) boxes[i + 1].focus();
       });
       // Pasting the whole code into any box fills them all.
       box.addEventListener('paste', (e) => {
         e.preventDefault();
-        const digits = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+        const digits = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, n);
         digits.split('').forEach((d, k) => { if (boxes[k]) boxes[k].value = d; });
-        boxes[Math.min(digits.length, 5)].focus();
-        if (digits.length === 6) form.requestSubmit();
+        boxes[Math.min(digits.length, last)].focus();
+        if (digits.length === n) form.requestSubmit();
       });
     });
 
     form.onsubmit = async (e) => {
       e.preventDefault();
-      if (code().length !== 6) { showError('Please enter all six digits.'); return; }
+      if (code().length !== n) { showError(`Please enter all ${n} digits.`); return; }
 
       await withBusy(form.querySelector('button[type=submit]'), async () => {
         try {
@@ -177,8 +184,12 @@ export function renderLogin(onSignedIn) {
     form.querySelector('[data-resend]').onclick = async (e) => {
       await withBusy(e.currentTarget, async () => {
         try {
-          await api.requestOtp(email);
+          const sent = await api.requestOtp(email);
           toast('A new code is on its way.', 'info');
+          // If the length changed in Settings between the two requests, draw
+          // the screen again rather than leave the wrong number of boxes.
+          const nowDigits = Math.min(8, Math.max(4, Number(sent?.digits) || n));
+          if (nowDigits !== n) { showOtpStep(email, nowDigits); return; }
           boxes.forEach((b) => { b.value = ''; });
           boxes[0].focus();
         } catch (err) {
