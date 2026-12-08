@@ -40,13 +40,15 @@ file is named without the extension, and paste the contents:
 | `Setup` | `backend/Setup.gs` |
 | `Api` | `backend/Api.gs` |
 
+One file also works: paste all eight, in that order, into `Code.gs`. Apps
+Script loads everything before it runs anything, so the split is for your
+reading comfort, not for the runtime.
+
 Then the manifest: the gear icon (**Project Settings**) → tick **Show
 `appsscript.json` manifest file in editor**. Go back to the editor, open
 `appsscript.json`, and replace all of it with `backend/appsscript.json`.
 
 Save (**Ctrl+S**).
-
-File order does not matter. Apps Script loads them all before running anything.
 
 ---
 
@@ -55,7 +57,7 @@ File order does not matter. Apps Script loads them all before running anything.
 In the editor, choose **Setup.gs**, pick `setupDatabase` from the function
 dropdown, and press **Run**.
 
-Google will ask for permission the first time:
+Google may ask for permission the first time:
 
 1. **Review permissions** → choose your account
 2. "Google hasn't verified this app" → **Advanced** → **Go to … (unsafe)**
@@ -72,19 +74,30 @@ What it asks for, and why:
 | files it creates in Drive | invoice uploads |
 | run as a web app | the API |
 
-Check the execution log. It should end with:
+Check the execution log. It should list every tab it created and then end with
+`Execution completed`:
 
 ```
-Setup complete. Tabs created: 21, columns added: 0
+Created: Settings, User_Master, OTP_Log, Locations, Item_Master, Vendor_Master,
+Customer_Master, Purchase_Header, Purchase_Details, Sales_Header, Sales_Details,
+Purchase_Return_Header, Purchase_Return_Details, Sales_Return_Header,
+Sales_Return_Details, Stock_Ledger, Stock_Snapshot, Stock_Adjustments,
+Stock_Transfers, Payments, Receipts, Documents, Audit_Log, Idempotency_Keys
+
+Columns added: none
+Already correct: 0 tabs
 ```
 
-Go back to the spreadsheet. 21 tabs, each with a dark header row, frozen, and
+Go back to the spreadsheet. 24 tabs, each with a dark header row, frozen, and
 **no data rows**. `Settings` and `Locations` are the only exceptions — they
 hold configuration, not business data.
 
+The default `Sheet1` is removed, but only if it is still completely empty and
+at least one other tab exists. Nothing else is ever deleted.
+
 > Safe to re-run. `setupDatabase()` adds what is missing and never deletes a
-> tab, clears a row or rewrites a header. Run it again after any upgrade that
-> adds a column.
+> tab with anything in it, clears a row or rewrites a header. Run it again
+> after any upgrade that adds a column.
 
 ---
 
@@ -153,8 +166,9 @@ an HTML sign-in page instead of JSON, which breaks every request from the site.
 **Execute as Me** is what lets the script reach your spreadsheet. Users never
 get access to the sheet itself.
 
-Check it quickly: paste the `/exec` URL into a browser. You should see JSON
-with `"ready": true`. If you see an HTML page, the access setting is wrong.
+Check it quickly: open the `/exec` URL in a browser. You should see JSON with
+`"ready": true` inside `data.database`. If you see an HTML page, the access
+setting is wrong.
 
 ---
 
@@ -210,6 +224,7 @@ six-digit code, and land on the dashboard.
 | Code never arrives | `addFirstAdmin()` not run, or the address differs; check spam | step 4 |
 | "Your session has ended" straight after signing in | `Status` in `User_Master` is not `Active` | fix the cell |
 | Everything worked, now nothing does | backend redeployed, browser holding old JavaScript | hard reload; the app warns on a version mismatch |
+| Nothing loads on one network only | that network's DNS cannot resolve `script.googleusercontent.com`, where Apps Script serves its responses | try another network, or set the device's DNS to `8.8.8.8` |
 
 Script errors with full traces: **Executions** in the Apps Script editor.
 
