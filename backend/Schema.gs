@@ -359,9 +359,10 @@ var DEFAULT_SETTINGS = [
   ['VALUATION_METHOD',    'WEIGHTED_AVERAGE',    'WEIGHTED_AVERAGE | FIFO | LAST_PURCHASE_RATE'],
   ['ALLOW_NEGATIVE_STOCK', 'FALSE',              'TRUE lets stock go below zero. Keep FALSE.'],
   ['DEFAULT_LOCATION',    'MAIN',                'Location used when none is chosen'],
+  ['OTP_DIGITS',          '4',                   'Digits in a sign-in code, 4 to 8'],
   ['OTP_VALIDITY_MINUTES', '10',                 'How long a login OTP stays valid'],
   ['OTP_MAX_ATTEMPTS',    '5',                   'Wrong OTP tries before the code is burnt'],
-  ['SESSION_HOURS',       '12',                  'How long a login session lasts'],
+  ['SESSION_HOURS',       '48',                  'How long a login session lasts'],
   ['SNAPSHOT_REBUILD',    'AFTER_WRITE',         'AFTER_WRITE | SCHEDULED'],
   ['PAGE_SIZE',           '50',                  'Default rows per page in tables']
 ];
