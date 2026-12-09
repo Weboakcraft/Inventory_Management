@@ -14,6 +14,7 @@ import { renderLogin } from './views/login.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderItems, renderVendors, renderCustomers } from './views/masters.js';
 import { renderPurchase } from './views/purchase.js';
+import { renderStock, renderLedger, renderAdjustments } from './views/stock.js';
 
 /** Application state. One object, so nothing reads stale data from elsewhere. */
 export const state = {
@@ -40,9 +41,9 @@ const NAV = [
   { id: 'returns',   label: 'Returns',        icon: '↩', perm: 'RETURN',   soon: true },
 
   { group: 'Inventory' },
-  { id: 'stock',     label: 'Live Stock',     icon: '▤', perm: 'READ',  soon: true },
-  { id: 'ledger',    label: 'Stock Ledger',   icon: '≡', perm: 'READ',  soon: true },
-  { id: 'adjust',    label: 'Adjustments',    icon: '⚖', perm: 'STOCK', soon: true },
+  { id: 'stock',     label: 'Live Stock',     icon: '▤', perm: 'READ' },
+  { id: 'ledger',    label: 'Stock Ledger',   icon: '≡', perm: 'READ' },
+  { id: 'adjust',    label: 'Adjustments',    icon: '⚖', perm: 'READ' },
 
   { group: 'Masters' },
   { id: 'items',     label: 'Items',     icon: '◇', perm: 'READ' },
@@ -61,6 +62,9 @@ const NAV = [
 const ROUTES = {
   dashboard: renderDashboard,
   purchase:  renderPurchase,
+  stock:     renderStock,
+  ledger:    renderLedger,
+  adjust:    renderAdjustments,
   items:     renderItems,
   vendors:   renderVendors,
   customers: renderCustomers
