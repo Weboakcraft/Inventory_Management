@@ -234,7 +234,28 @@ export const api = {
   purchaseSave: (payload) => call('purchase.save', payload, { retry: false, timeoutMs: 120000 }),
 
   purchaseCancel: (id, reason) =>
-    call('purchase.cancel', { id, reason }, { retry: false })
+    call('purchase.cancel', { id, reason }, { retry: false }),
+
+  /* M5 — stock. The reads are safe to retry; they change nothing. */
+  stockLive:        (opts = {}) => call('stock.live', opts),
+  stockItem:        (itemId, opts = {}) => call('stock.item', { itemId, ...opts }),
+  stockLedger:      (opts = {}) => call('stock.ledger', opts),
+  stockAdjustments: (opts = {}) => call('stock.adjustments', opts),
+  stockOptions:     () => call('stock.options'),
+
+  /**
+   * Records adjustments. No retry, for the same reason as a purchase: a save
+   * that times out may already have written to the ledger, and a second
+   * attempt would move the stock twice. The idempotency key guards a retry
+   * that happens anyway.
+   */
+  stockAdjust: (payload) => call('stock.adjust', payload, { retry: false, timeoutMs: 120000 }),
+
+  /**
+   * Rebuilds the snapshot from the ledger. Safe to repeat — it overwrites a
+   * derived cache and cannot change what was bought, sold or adjusted.
+   */
+  stockRebuild: () => call('stock.rebuild', {}, { timeoutMs: 120000 })
 };
 
 /* Report connection changes as they happen, so the indicator is honest. */
