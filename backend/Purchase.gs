@@ -279,6 +279,25 @@ function purchaseSave(payload, session) {
   var blocks = (payload && payload.vendors) || [];
   if (!blocks.length) throw new Error('Nothing to save: no vendor was given.');
 
+  // Apps Script gives one request six minutes. A submission larger than these
+  // caps would be cut off part way through writing, which is the one failure
+  // worth preventing rather than reporting.
+  if (blocks.length > LIMITS.maxSectionsPerBatch) {
+    throw new Error(
+      'Too many vendors in one submission (' + blocks.length + '). ' +
+      'Save at most ' + LIMITS.maxSectionsPerBatch + ' at a time.'
+    );
+  }
+  blocks.forEach(function (b, i) {
+    var count = ((b && b.lines) || []).length;
+    if (count > LIMITS.maxLinesPerVendor) {
+      throw new Error(
+        'Vendor ' + (i + 1) + ' has ' + count + ' lines. Split the invoice: at most ' +
+        LIMITS.maxLinesPerVendor + ' lines per vendor in one submission.'
+      );
+    }
+  });
+
   var key = str(payload.idempotencyKey);
   var guard = idempotencyBegin(key, 'Purchase_Header');
   if (guard.status === 'DONE') {
