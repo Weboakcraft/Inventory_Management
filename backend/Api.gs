@@ -43,10 +43,20 @@ var ROUTES = {
   'purchase.get':     { fn: purchaseGet,     perm: 'READ' },
   'purchase.options': { fn: purchaseOptions, perm: 'READ' },
   'purchase.save':    { fn: purchaseSave,    perm: 'PURCHASE' },
-  'purchase.cancel':  { fn: purchaseCancel,  perm: 'PURCHASE' }
+  'purchase.cancel':  { fn: purchaseCancel,  perm: 'PURCHASE' },
 
-  /* Sales, stock, returns, finance and reports are registered here as each
-     module is built and tested. */
+  /* M5 — stock. Reading is open to any signed-in role. Adjusting stock, and
+     rebuilding the snapshot, need STOCK. */
+  'stock.live':        { fn: stockLive,           perm: 'READ' },
+  'stock.item':        { fn: stockItem,           perm: 'READ' },
+  'stock.ledger':      { fn: stockLedgerList,     perm: 'READ' },
+  'stock.adjustments': { fn: stockAdjustmentList, perm: 'READ' },
+  'stock.options':     { fn: stockOptions,        perm: 'READ' },
+  'stock.adjust':      { fn: stockAdjust,         perm: 'STOCK' },
+  'stock.rebuild':     { fn: stockRebuild,        perm: 'STOCK' }
+
+  /* Sales, returns, finance and reports are registered here as each module
+     is built and tested. */
 };
 
 function doGet(e) {
