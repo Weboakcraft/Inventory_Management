@@ -62,6 +62,15 @@ var ROUTES = {
   'returns.save':        { fn: returnSave,            perm: 'RETURN' },
   'returns.cancel':      { fn: returnCancel,          perm: 'RETURN' },
 
+  /* M6 — payments and receipts. `kind` is PAYMENT or RECEIPT. Reading is open
+     to any signed-in role; recording and cancelling need PAYMENT. */
+  'payments.list':        { fn: paymentsList,       perm: 'READ' },
+  'payments.get':         { fn: paymentGet,         perm: 'READ' },
+  'payments.options':     { fn: paymentOptions,     perm: 'READ' },
+  'payments.outstanding': { fn: paymentOutstanding, perm: 'READ' },
+  'payments.save':        { fn: paymentSave,        perm: 'PAYMENT' },
+  'payments.cancel':      { fn: paymentCancel,      perm: 'PAYMENT' },
+
   /* M5 — stock. Reading is open to any signed-in role. Adjusting stock, and
      rebuilding the snapshot, need STOCK. */
   'stock.live':        { fn: stockLive,           perm: 'READ' },
@@ -72,7 +81,7 @@ var ROUTES = {
   'stock.adjust':      { fn: stockAdjust,         perm: 'STOCK' },
   'stock.rebuild':     { fn: stockRebuild,        perm: 'STOCK' }
 
-  /* Finance and reports are registered here as each module is built and
+  /* Reports and documents are registered here as each module is built and
      tested. */
 };
 
