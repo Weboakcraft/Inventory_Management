@@ -718,6 +718,10 @@ function salesCancel(payload, session) {
     return { cancelled: false, alreadyCancelled: true, id: id };
   }
 
+  // Same reason as a purchase: the return has already taken these goods out
+  // once, and cancelling the sale would put them back a second time.
+  assertNoActiveReturns_('SALES', id);
+
   if (money(header['Received Amount']) > 0) {
     throw new Error(
       'This invoice has ' + money(header['Received Amount']) + ' received against it. ' +
