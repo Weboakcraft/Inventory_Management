@@ -9,7 +9,7 @@
  */
 
 /** Bumped whenever the API contract changes. The frontend logs a mismatch. */
-var API_VERSION = '0.5.0';
+var API_VERSION = '0.6.0';
 
 /** Upload limits for invoices and supporting documents. */
 var UPLOAD = {
