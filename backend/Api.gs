@@ -79,10 +79,21 @@ var ROUTES = {
   'stock.adjustments': { fn: stockAdjustmentList, perm: 'READ' },
   'stock.options':     { fn: stockOptions,        perm: 'READ' },
   'stock.adjust':      { fn: stockAdjust,         perm: 'STOCK' },
-  'stock.rebuild':     { fn: stockRebuild,        perm: 'STOCK' }
+  'stock.rebuild':     { fn: stockRebuild,        perm: 'STOCK' },
 
-  /* Reports and documents are registered here as each module is built and
-     tested. */
+  /* M7 — reports. Every one is derived on request and writes nothing, apart
+     from the export, which records that it happened. REPORT is the permission
+     for all of them; the 'Read Only' role does not hold it. */
+  'reports.options':        { fn: reportOptions,        perm: 'REPORT' },
+  'reports.summary':        { fn: reportSummary,        perm: 'REPORT' },
+  'reports.gst':            { fn: reportGst,            perm: 'REPORT' },
+  'reports.ageing':         { fn: reportAgeing,         perm: 'REPORT' },
+  'reports.stockValuation': { fn: reportStockValuation, perm: 'REPORT' },
+  'reports.itemMovement':   { fn: reportItemMovement,   perm: 'REPORT' },
+  'reports.profitability':  { fn: reportProfitability,  perm: 'REPORT' },
+  'reports.export':         { fn: reportExport,         perm: 'REPORT' }
+
+  /* Documents are registered here once that module is built and tested. */
 };
 
 function doGet(e) {

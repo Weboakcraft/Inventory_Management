@@ -1,13 +1,20 @@
 /**
  * dashboard.js — the landing screen.
  *
- * In this release it confirms the connection and shows what is ready. KPI
- * tiles and charts are added in M7, once purchase, sales and the stock ledger
- * are carrying real transactions. Showing invented figures before then would
- * be worse than showing none.
+ * The KPI tiles come from the reports module, which derives them from the
+ * sheet on request. They are loaded after the page is drawn, so the dashboard
+ * appears at once and a slow or missing report cannot hold up the whole
+ * screen — if the figures do not arrive, the tiles are simply not shown.
+ * Nothing here is ever filled with an invented number.
  */
 
-import { el, esc, fmtDateTime } from '../ui.js';
+import { api } from '../api.js';
+import { el, esc, fmtDateTime, fmtMoney, fmtNum } from '../ui.js';
+
+const can = (state, perm) => {
+  const list = state.user?.permissions || [];
+  return list.includes('*') || list.includes(perm);
+};
 
 export function renderDashboard(state) {
   const page = el('<div class="col" style="gap:20px"></div>');
@@ -31,6 +38,13 @@ export function renderDashboard(state) {
     </div>
   `));
 
+  /* Live figures, when this role may see reports at all. */
+  if (can(state, 'REPORT')) {
+    const kpiHost = el('<div></div>');
+    page.appendChild(kpiHost);
+    loadKpis(kpiHost);
+  }
+
   /* What this build can and cannot do, stated plainly. */
   const ready = [
     ['Database', 'All 24 tabs created with their headers'],
@@ -42,12 +56,13 @@ export function renderDashboard(state) {
     ['Stock screens', 'Live stock, full ledger, and adjustments with reasons'],
     ['Sales', 'Multi-customer entry, stock and credit limits checked'],
     ['Returns', 'Against the original document, debit and credit notes'],
-    ['Payments', 'Vendor payments and customer receipts, against what is owed']
+    ['Payments', 'Vendor payments and customer receipts, against what is owed'],
+    ['Reports', 'Summary, GST, ageing, valuation, movement and margin — with CSV']
   ];
 
   const next = [
-    ['Reports', 'Ageing, GST summaries and stock valuation'],
-    ['Documents', 'Printable invoices, notes and receipts']
+    ['Documents', 'Printable invoices, notes and receipts'],
+    ['User management', 'Adding people and changing what each role may do']
   ];
 
   const list = (rows, kind) => rows.map(([title, desc]) => `
@@ -84,4 +99,53 @@ export function renderDashboard(state) {
   `));
 
   return page;
+}
+
+/**
+ * Fills the tiles from the financial year so far.
+ *
+ * A failure here is deliberately quiet: the dashboard is the first thing seen
+ * after signing in, and an error banner about a report would be alarming when
+ * everything else on the screen is working. The tiles just do not appear.
+ */
+async function loadKpis(host) {
+  let data;
+  try {
+    data = await api.reportSummary({});
+  } catch {
+    host.remove();
+    return;
+  }
+
+  const net = data.net || {};
+  const tax = data.tax || {};
+  const payable = tax.direction === 'PAYABLE';
+
+  const tiles = [
+    { label: 'Sales this year', value: fmtMoney(net.salesValue),
+      sub: `${fmtNum(data.sales.count)} invoices, net of returns` },
+    { label: 'Purchases this year', value: fmtMoney(net.purchaseValue),
+      sub: `${fmtNum(data.purchases.count)} invoices, net of returns` },
+    { label: 'Received', value: fmtMoney(data.receipts.amount),
+      sub: `paid out ${fmtMoney(data.payments.amount)}` },
+    { label: `Net tax ${payable ? 'payable' : 'credit'}`, value: fmtMoney(Math.abs(tax.net || 0)),
+      sub: 'on these books only' }
+  ];
+
+  host.replaceChildren(el(`
+    <div class="col" style="gap:8px">
+      <div class="grid grid-kpi">
+        ${tiles.map((t) => `
+          <div class="card"><div class="card-body">
+            <div class="small muted">${esc(t.label)}</div>
+            <div style="font-size:24px;font-weight:700">${esc(t.value)}</div>
+            <div class="small muted">${esc(t.sub)}</div>
+          </div></div>
+        `).join('')}
+      </div>
+      <div class="small muted">
+        ${esc(data.period.from)} to ${esc(data.period.to)} · figures derived from the sheet, not stored
+      </div>
+    </div>
+  `));
 }

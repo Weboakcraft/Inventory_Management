@@ -286,6 +286,25 @@ export const api = {
   paymentCancel: (kind, id, reason) =>
     call('payments.cancel', { kind, id, reason }, { retry: false }),
 
+  /**
+   * M7 — reports. Every one is derived on request and writes nothing, so all
+   * of them are safe to retry. They read whole tabs, so they are given longer
+   * than an ordinary call before being given up on.
+   */
+  reportOptions:        () => call('reports.options'),
+  reportSummary:        (opts = {}) => call('reports.summary', opts, { timeoutMs: 90000 }),
+  reportGst:            (opts = {}) => call('reports.gst', opts, { timeoutMs: 90000 }),
+  reportAgeing:         (opts = {}) => call('reports.ageing', opts, { timeoutMs: 90000 }),
+  reportStockValuation: (opts = {}) => call('reports.stockValuation', opts, { timeoutMs: 90000 }),
+  reportItemMovement:   (opts = {}) => call('reports.itemMovement', opts, { timeoutMs: 90000 }),
+  reportProfitability:  (opts = {}) => call('reports.profitability', opts, { timeoutMs: 90000 }),
+
+  /**
+   * The same report as a CSV, built by the server from the same functions the
+   * screen uses, so an export can never disagree with the figures on screen.
+   */
+  reportExport: (opts = {}) => call('reports.export', opts, { timeoutMs: 120000 }),
+
   /* M5 — stock. The reads are safe to retry; they change nothing. */
   stockLive:        (opts = {}) => call('stock.live', opts),
   stockItem:        (itemId, opts = {}) => call('stock.item', { itemId, ...opts }),
