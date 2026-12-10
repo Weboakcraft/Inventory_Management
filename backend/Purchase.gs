@@ -633,6 +633,11 @@ function purchaseCancel(payload, session) {
     return { cancelled: false, alreadyCancelled: true, id: id };
   }
 
+  // Reversing the goods in twice would be silent and unrecoverable, so a
+  // purchase that has been returned against cannot be cancelled until the
+  // return is.
+  assertNoActiveReturns_('PURCHASE', id);
+
   return withLock(function () {
     var movements = dbFilter('Stock_Ledger', function (r) {
       return str(r['Source Doc Type']) === 'Purchase_Header' &&
