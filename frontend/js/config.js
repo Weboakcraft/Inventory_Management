@@ -18,7 +18,7 @@ export const CONFIG = {
   COMPANY_NAME: 'Oakcraft Furniture',
 
   /** API contract this build expects. A mismatch is logged, not hidden. */
-  API_VERSION: '0.2.0',
+  API_VERSION: '0.8.0',
 
   /** How long a request may run before it is abandoned. */
   REQUEST_TIMEOUT_MS: 45000,
