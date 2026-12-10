@@ -252,6 +252,23 @@ export const api = {
   salesCancel: (id, reason) =>
     call('sales.cancel', { id, reason }, { retry: false }),
 
+  /* M4 — returns. `kind` is 'PURCHASE' or 'SALES' throughout. */
+  returnsList:     (opts = {}) => call('returns.list', opts),
+  returnGet:       (kind, id) => call('returns.get', { kind, id }),
+  returnOriginals: (kind, search = '') => call('returns.originals', { kind, search }),
+  returnOriginal:  (kind, originalId) => call('returns.original', { kind, originalId }),
+
+  /**
+   * Records one return. No retry, for the same reason as a purchase or a
+   * sale: a save that times out may already have moved the stock, and a
+   * second attempt would move it twice. The idempotency key inside the
+   * payload is the second guard.
+   */
+  returnSave: (payload) => call('returns.save', payload, { retry: false, timeoutMs: 120000 }),
+
+  returnCancel: (kind, id, reason) =>
+    call('returns.cancel', { kind, id, reason }, { retry: false }),
+
   /* M5 — stock. The reads are safe to retry; they change nothing. */
   stockLive:        (opts = {}) => call('stock.live', opts),
   stockItem:        (itemId, opts = {}) => call('stock.item', { itemId, ...opts }),
