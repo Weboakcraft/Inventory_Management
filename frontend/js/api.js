@@ -236,6 +236,22 @@ export const api = {
   purchaseCancel: (id, reason) =>
     call('purchase.cancel', { id, reason }, { retry: false }),
 
+  /* M3 — sales. */
+  salesList:    (opts = {}) => call('sales.list', opts),
+  salesGet:     (id) => call('sales.get', { id }),
+  salesOptions: () => call('sales.options'),
+
+  /**
+   * Saves one submission. No retry, for the same reason as a purchase: a save
+   * that times out may already have reached the sheet, and sending it again
+   * could take the same stock out twice. The idempotency key inside the
+   * payload is the second guard.
+   */
+  salesSave: (payload) => call('sales.save', payload, { retry: false, timeoutMs: 120000 }),
+
+  salesCancel: (id, reason) =>
+    call('sales.cancel', { id, reason }, { retry: false }),
+
   /* M5 — stock. The reads are safe to retry; they change nothing. */
   stockLive:        (opts = {}) => call('stock.live', opts),
   stockItem:        (itemId, opts = {}) => call('stock.item', { itemId, ...opts }),

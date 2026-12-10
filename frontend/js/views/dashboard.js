@@ -39,12 +39,13 @@ export function renderDashboard(state) {
     ['Audit trail', 'Every action recorded with who and when'],
     ['Masters', 'Items, vendors and customers — with GST validation'],
     ['Purchase', 'Multi-vendor entry, per-vendor invoices, stock received'],
-    ['Stock screens', 'Live stock, full ledger, and adjustments with reasons']
+    ['Stock screens', 'Live stock, full ledger, and adjustments with reasons'],
+    ['Sales', 'Multi-customer entry, stock and credit limits checked']
   ];
 
   const next = [
-    ['Sales', 'Multi-customer entry'],
-    ['Returns, payments, reports', 'After sales is tested']
+    ['Returns', 'Against the original purchase or sale'],
+    ['Payments, reports, documents', 'After returns is tested']
   ];
 
   const list = (rows, kind) => rows.map(([title, desc]) => `
