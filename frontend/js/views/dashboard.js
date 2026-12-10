@@ -41,12 +41,13 @@ export function renderDashboard(state) {
     ['Purchase', 'Multi-vendor entry, per-vendor invoices, stock received'],
     ['Stock screens', 'Live stock, full ledger, and adjustments with reasons'],
     ['Sales', 'Multi-customer entry, stock and credit limits checked'],
-    ['Returns', 'Against the original document, debit and credit notes']
+    ['Returns', 'Against the original document, debit and credit notes'],
+    ['Payments', 'Vendor payments and customer receipts, against what is owed']
   ];
 
   const next = [
-    ['Payments and receipts', 'Settling what the invoices say is owed'],
-    ['Reports and documents', 'Once money is moving through the system']
+    ['Reports', 'Ageing, GST summaries and stock valuation'],
+    ['Documents', 'Printable invoices, notes and receipts']
   ];
 
   const list = (rows, kind) => rows.map(([title, desc]) => `

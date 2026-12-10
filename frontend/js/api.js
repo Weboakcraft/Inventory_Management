@@ -269,6 +269,23 @@ export const api = {
   returnCancel: (kind, id, reason) =>
     call('returns.cancel', { kind, id, reason }, { retry: false }),
 
+  /* M6 — payments and receipts. `kind` is 'PAYMENT' or 'RECEIPT' throughout. */
+  paymentsList:       (opts = {}) => call('payments.list', opts),
+  paymentGet:         (kind, id) => call('payments.get', { kind, id }),
+  paymentOptions:     (kind) => call('payments.options', { kind }),
+  paymentOutstanding: (kind, partyId) => call('payments.outstanding', { kind, partyId }),
+
+  /**
+   * Records money. No retry, for the same reason as a purchase or a sale: a
+   * save that times out may already have reached the sheet, and a second
+   * attempt would record the money twice. The idempotency key inside the
+   * payload is the second guard.
+   */
+  paymentSave: (payload) => call('payments.save', payload, { retry: false, timeoutMs: 120000 }),
+
+  paymentCancel: (kind, id, reason) =>
+    call('payments.cancel', { kind, id, reason }, { retry: false }),
+
   /* M5 — stock. The reads are safe to retry; they change nothing. */
   stockLive:        (opts = {}) => call('stock.live', opts),
   stockItem:        (itemId, opts = {}) => call('stock.item', { itemId, ...opts }),
