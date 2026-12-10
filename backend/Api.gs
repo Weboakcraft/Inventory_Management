@@ -83,7 +83,7 @@ var ROUTES = {
 
   /* M7 — reports. Every one is derived on request and writes nothing, apart
      from the export, which records that it happened. REPORT is the permission
-     for all of them; the 'Read Only' role does not hold it. */
+     for all of them, and every role that may read at all holds it. */
   'reports.options':        { fn: reportOptions,        perm: 'REPORT' },
   'reports.summary':        { fn: reportSummary,        perm: 'REPORT' },
   'reports.gst':            { fn: reportGst,            perm: 'REPORT' },

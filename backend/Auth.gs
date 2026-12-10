@@ -29,7 +29,14 @@ function hash_(value) {
 /* ---------------- permissions ---------------- */
 
 /**
- * What each role may do. 'READ' covers every list and report.
+ * What each role may do.
+ *
+ * 'READ' covers every list and every single record. 'REPORT' is separate
+ * because a report aggregates: ageing names what each party owes, and
+ * profitability shows the margin on every item. Both are reading, so every
+ * role that may read at all holds both — but they are kept apart so that a
+ * future role can be given the records without the aggregates.
+ *
  * Admin is allowed everything.
  */
 var PERMISSIONS = {
@@ -38,7 +45,7 @@ var PERMISSIONS = {
   'Purchase Operator':  ['READ', 'PURCHASE', 'RETURN', 'MASTER_VENDOR', 'REPORT'],
   'Sales Operator':     ['READ', 'SALES', 'RETURN', 'MASTER_CUSTOMER', 'REPORT'],
   'Inventory Operator': ['READ', 'STOCK', 'MASTER_ITEM', 'REPORT'],
-  'Read Only':          ['READ']
+  'Read Only':          ['READ', 'REPORT']
 };
 
 function roleAllows_(role, permission) {
