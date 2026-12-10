@@ -638,6 +638,17 @@ function purchaseCancel(payload, session) {
   // return is.
   assertNoActiveReturns_('PURCHASE', id);
 
+  assertNoActivePayments_('PAYMENT', id);
+
+  // Money settled at the moment of entry has no payment row behind it, so the
+  // check above cannot see it. The invoice's own figure can.
+  if (money(header['Paid Amount']) > 0) {
+    throw new Error(
+      'This purchase has ' + money(header['Paid Amount']) + ' paid against it. ' +
+      'Record the refund first, so the money and the paperwork stay in step.'
+    );
+  }
+
   return withLock(function () {
     var movements = dbFilter('Stock_Ledger', function (r) {
       return str(r['Source Doc Type']) === 'Purchase_Header' &&
