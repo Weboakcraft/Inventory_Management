@@ -45,6 +45,14 @@ var ROUTES = {
   'purchase.save':    { fn: purchaseSave,    perm: 'PURCHASE' },
   'purchase.cancel':  { fn: purchaseCancel,  perm: 'PURCHASE' },
 
+  /* M3 — sales. Reading is open to any signed-in role; entering and
+     cancelling need SALES, which the function checks again itself. */
+  'sales.list':    { fn: salesList,    perm: 'READ' },
+  'sales.get':     { fn: salesGet,     perm: 'READ' },
+  'sales.options': { fn: salesOptions, perm: 'READ' },
+  'sales.save':    { fn: salesSave,    perm: 'SALES' },
+  'sales.cancel':  { fn: salesCancel,  perm: 'SALES' },
+
   /* M5 — stock. Reading is open to any signed-in role. Adjusting stock, and
      rebuilding the snapshot, need STOCK. */
   'stock.live':        { fn: stockLive,           perm: 'READ' },
