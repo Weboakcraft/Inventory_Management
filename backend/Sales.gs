@@ -722,6 +722,8 @@ function salesCancel(payload, session) {
   // once, and cancelling the sale would put them back a second time.
   assertNoActiveReturns_('SALES', id);
 
+  assertNoActivePayments_('RECEIPT', id);
+
   if (money(header['Received Amount']) > 0) {
     throw new Error(
       'This invoice has ' + money(header['Received Amount']) + ' received against it. ' +
