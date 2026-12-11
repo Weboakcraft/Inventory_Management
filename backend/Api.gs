@@ -91,9 +91,15 @@ var ROUTES = {
   'reports.stockValuation': { fn: reportStockValuation, perm: 'REPORT' },
   'reports.itemMovement':   { fn: reportItemMovement,   perm: 'REPORT' },
   'reports.profitability':  { fn: reportProfitability,  perm: 'REPORT' },
-  'reports.export':         { fn: reportExport,         perm: 'REPORT' }
+  'reports.export':         { fn: reportExport,         perm: 'REPORT' },
 
-  /* Documents are registered here once that module is built and tested. */
+  /* M8 — documents. Every one is read and rendered on request; nothing about
+     the transaction is changed. DOCUMENT is the permission, and every role that
+     may read at all holds it, because printing an invoice is reading it. The
+     only row these write is the audit line recording that it was printed. */
+  'documents.options': { fn: documentOptions, perm: 'DOCUMENT' },
+  'documents.list':    { fn: documentList,    perm: 'DOCUMENT' },
+  'documents.get':     { fn: documentGet,     perm: 'DOCUMENT' }
 };
 
 function doGet(e) {
