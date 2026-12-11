@@ -25,6 +25,9 @@ backups/
 *.jks
 key.properties
 local.properties
+keystore.properties
+android/keystore.jks
+android/local.properties
 
 # Build output
 build/
@@ -32,6 +35,7 @@ dist/
 node_modules/
 android/app/build/
 android/.gradle/
+android/build/
 *.apk
 *.aab
 
@@ -43,3 +47,10 @@ Thumbs.db
 desktop.ini
 *.swp
 *~
+
+# Icons are rendered from the two SVGs by tools/make-icons.sh during the
+# build. A binary cannot be reviewed in a diff, and keeping one source of
+# truth stops the web icon and the Android one drifting apart.
+frontend/assets/*.png
+android/app/src/main/res/mipmap-*/*.png
+play/*.png
