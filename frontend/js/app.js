@@ -19,6 +19,7 @@ import { renderReturns } from './views/returns.js';
 import { renderPayments } from './views/payments.js';
 import { renderStock, renderLedger, renderAdjustments } from './views/stock.js';
 import { renderReports } from './views/reports.js';
+import { renderDocuments } from './views/documents.js';
 
 /** Application state. One object, so nothing reads stale data from elsewhere. */
 export const state = {
@@ -58,7 +59,8 @@ const NAV = [
   { id: 'payments',  label: 'Payments & Receipts', icon: '₹', perm: 'READ' },
 
   { group: 'Analysis' },
-  { id: 'reports',   label: 'Reports',  icon: '◰', perm: 'REPORT' },
+  { id: 'reports',   label: 'Reports',   icon: '◰', perm: 'REPORT' },
+  { id: 'documents', label: 'Documents', icon: '🖨', perm: 'DOCUMENT' },
   { id: 'settings',  label: 'Settings', icon: '⚙', perm: 'READ',   soon: true }
 ];
 
@@ -70,6 +72,7 @@ const ROUTES = {
   returns:   renderReturns,
   payments:  renderPayments,
   reports:   renderReports,
+  documents: renderDocuments,
   stock:     renderStock,
   ledger:    renderLedger,
   adjust:    renderAdjustments,

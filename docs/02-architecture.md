@@ -85,11 +85,11 @@ directly. So:
 | Role | May do |
 |---|---|
 | Admin | everything |
-| Manager | read, purchase, sales, returns, payments, stock, masters, reports |
-| Purchase Operator | read, purchase, returns, vendor master, reports |
-| Sales Operator | read, sales, returns, customer master, reports |
-| Inventory Operator | read, stock, item master, reports |
-| Read Only | read, reports |
+| Manager | read, purchase, sales, returns, payments, stock, masters, reports, documents |
+| Purchase Operator | read, purchase, returns, vendor master, reports, documents |
+| Sales Operator | read, sales, returns, customer master, reports, documents |
+| Inventory Operator | read, stock, item master, reports, documents |
+| Read Only | read, reports, documents |
 
 ---
 
