@@ -1,0 +1,142 @@
+/* ==========================================================================
+   tokens.css — the single source of colour, type and spacing for Oakcraft IMS.
+
+   Both the website and the Android app load this file, so changing a value
+   here changes both. Nothing below this file should ever hard-code a colour.
+   ========================================================================== */
+
+:root {
+  /* ---- brand palette: LIGHT ---- */
+  --bg:            #f6f9fe;
+  --text:          #07152f;
+  --card:          #ffffff;
+  --primary:       #155eef;
+  --accent:        #0e9fcb;
+  --muted:         #667085;
+  --border:        #d5dde8;
+  --sidebar:       #ffffff;
+
+  --success:       #15803d;
+  --warning:       #b45309;
+  --danger:        #c62828;
+
+  /* ---- derived from the palette, never invented ---- */
+  --primary-soft:  color-mix(in srgb, var(--primary) 10%, transparent);
+  --primary-hover: color-mix(in srgb, var(--primary) 88%, #000);
+  --accent-soft:   color-mix(in srgb, var(--accent) 12%, transparent);
+  --success-soft:  color-mix(in srgb, var(--success) 12%, transparent);
+  --warning-soft:  color-mix(in srgb, var(--warning) 12%, transparent);
+  --danger-soft:   color-mix(in srgb, var(--danger) 12%, transparent);
+  --text-soft:     color-mix(in srgb, var(--text) 72%, transparent);
+  --row-hover:     color-mix(in srgb, var(--primary) 4%, transparent);
+  --surface-2:     color-mix(in srgb, var(--bg) 60%, var(--card));
+
+  /* ---- glass ---- */
+  --glass-bg:      color-mix(in srgb, var(--card) 72%, transparent);
+  --glass-blur:    14px;
+
+  /* ---- elevation ---- */
+  --shadow-sm:  0 1px 2px rgba(7, 21, 47, .06);
+  --shadow-md:  0 4px 14px rgba(7, 21, 47, .08);
+  --shadow-lg:  0 12px 32px rgba(7, 21, 47, .12);
+  --ring:       0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+
+  /* ---- type ---- */
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, monospace;
+
+  --fs-xs:   11px;
+  --fs-sm:   12.5px;
+  --fs-base: 14px;
+  --fs-md:   15px;
+  --fs-lg:   18px;
+  --fs-xl:   22px;
+  --fs-2xl:  28px;
+  --fs-3xl:  34px;
+
+  --lh-tight: 1.25;
+  --lh-base:  1.55;
+
+  /* ---- spacing ---- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  /* ---- radius ---- */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+  --r-pill: 999px;
+
+  /* ---- layout ---- */
+  --sidebar-w:           248px;
+  --sidebar-w-collapsed:  68px;
+  --topbar-h:             60px;
+
+  /* ---- motion: short, and switched off for users who ask ---- */
+  --t-fast: 120ms ease;
+  --t-base: 180ms ease;
+}
+
+/* ==========================================================================
+   DARK
+   Applied by data-theme="dark" on <html>, set from the theme toggle or from
+   the operating system preference on first load.
+   ========================================================================== */
+
+[data-theme="dark"] {
+  --bg:       #0b1220;
+  --text:     #eef2f8;
+  --card:     #111a2b;
+  --primary:  #1570ef;
+  --accent:   #20c5f5;
+  --muted:    #98a2b3;
+  --border:   rgba(148, 163, 184, .16);
+  --sidebar:  #0d1526;
+
+  --success:  #17b26a;
+  --warning:  #f79009;
+  --danger:   #f04438;
+
+  --primary-hover: color-mix(in srgb, var(--primary) 82%, #fff);
+  --row-hover:     color-mix(in srgb, #ffffff 4%, transparent);
+  --surface-2:     color-mix(in srgb, var(--card) 70%, var(--bg));
+  --glass-bg:      color-mix(in srgb, var(--card) 66%, transparent);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .40);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, .46);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, .55);
+}
+
+/* Follow the device until the user picks a theme themselves. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --bg:       #0b1220;
+    --text:     #eef2f8;
+    --card:     #111a2b;
+    --primary:  #1570ef;
+    --accent:   #20c5f5;
+    --muted:    #98a2b3;
+    --border:   rgba(148, 163, 184, .16);
+    --sidebar:  #0d1526;
+    --success:  #17b26a;
+    --warning:  #f79009;
+    --danger:   #f04438;
+    --row-hover: color-mix(in srgb, #ffffff 4%, transparent);
+    --surface-2: color-mix(in srgb, var(--card) 70%, var(--bg));
+    --glass-bg:  color-mix(in srgb, var(--card) 66%, transparent);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .40);
+    --shadow-md: 0 4px 14px rgba(0, 0, 0, .46);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, .55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-fast: 1ms; --t-base: 1ms; }
+}

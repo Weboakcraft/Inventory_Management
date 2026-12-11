@@ -1,0 +1,53 @@
+/**
+ * safe-area.css — only for a copy installed to a home screen.
+ *
+ * Added to the home screen on an iPhone, the page owns the whole display,
+ * notch and home indicator included, and there is no browser chrome to keep
+ * it clear of them. These rules do that job.
+ *
+ * They are deliberately scoped to standalone display. In an ordinary browser
+ * tab Safari already leaves room, and inside the Android app the native side
+ * pads the WebView, so env() is zero there and nothing is padded twice.
+ *
+ * Loaded last, after layout.css, so the .toasts override wins.
+ */
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .app {
+    grid-template-rows: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)) 1fr;
+  }
+
+  .topbar {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-left: calc(var(--sp-5) + env(safe-area-inset-left, 0px));
+    padding-right: calc(var(--sp-5) + env(safe-area-inset-right, 0px));
+  }
+
+  .sidebar {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+  }
+
+  .main {
+    padding-bottom: calc(var(--sp-5) + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(var(--sp-5) + env(safe-area-inset-left, 0px));
+    padding-right: calc(var(--sp-5) + env(safe-area-inset-right, 0px));
+  }
+
+  .login-screen {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* The toasts sit above the home indicator rather than under it. */
+  .toasts { bottom: calc(var(--sp-5) + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (display-mode: standalone) and (max-width: 760px) {
+  .main {
+    padding-bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(var(--sp-4) + env(safe-area-inset-left, 0px));
+    padding-right: calc(var(--sp-4) + env(safe-area-inset-right, 0px));
+  }
+}
