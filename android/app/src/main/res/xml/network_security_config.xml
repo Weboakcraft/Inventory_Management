@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Plain HTTP is refused everywhere. The app only ever talks to GitHub Pages
+  and Google's Apps Script, both HTTPS, so there is nothing to allow.
+  User-added CA certificates are not trusted either: that stops a proxy
+  installed on the phone from reading the session token in transit.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

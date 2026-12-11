@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Inventory Management</string>
+    <string name="offline_title">No internet connection</string>
+    <string name="offline_body">This app needs a connection to load your data. Check your network and try again.</string>
+    <string name="error_title">Could not open the app</string>
+    <string name="error_body">The server did not respond. It may be busy, or the address may have changed.</string>
+    <string name="retry">Try again</string>
+    <string name="choose_file">Choose a file</string>
+    <string name="download_started">Download started</string>
+    <string name="no_app_for_link">No app on this phone can open that link.</string>
+</resources>

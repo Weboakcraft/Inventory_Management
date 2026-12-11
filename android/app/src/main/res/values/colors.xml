@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches frontend/css/tokens.css so the native frame and the web page
+         are the same blue. -->
+    <color name="brand">#155EEF</color>
+    <color name="brand_accent">#20C5F5</color>
+    <color name="window_bg">#F6F9FE</color>
+    <color name="window_bg_dark">#0B1220</color>
+    <color name="text">#0B1220</color>
+    <color name="text_dark">#E8EEF9</color>
+    <color name="muted">#5A6B87</color>
+</resources>

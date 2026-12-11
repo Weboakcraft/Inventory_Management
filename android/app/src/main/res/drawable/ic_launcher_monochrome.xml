@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 13+ themed icons. The system recolours this to match the wallpaper,
+  so every stroke is one flat colour and the cyan accent is dropped.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:pathData="M27,41.34 L54,27 L81,41.34 L81,66.66 L54,81 L27,66.66 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="5.4"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M27,41.34 L54,55.69 L81,41.34"
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="5.4"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,55.69 L54,81"
+        android:fillColor="#00000000"
+        android:strokeColor="#000000"
+        android:strokeWidth="5.4"
+        android:strokeLineCap="round" />
+</vector>
