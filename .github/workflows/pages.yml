@@ -45,7 +45,8 @@ jobs:
           set -eu
           sudo apt-get update -qq
           sudo apt-get install -y -qq librsvg2-bin
-          tools/make-icons.sh web
+          # Through bash, not by path: the script is committed non-executable.
+          bash tools/make-icons.sh web
           # Publishing a site whose icons silently vanished would leave every
           # installed copy showing a blank square on the home screen.
           for f in icon-192 icon-512 icon-maskable-192 icon-maskable-512 apple-touch-icon; do
