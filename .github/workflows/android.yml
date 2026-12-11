@@ -74,19 +74,46 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           set -eu
-          if [ -n "${KEYSTORE_BASE64:-}" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/keystore.jks
-            size=$(wc -c < android/keystore.jks)
-            if [ "$size" -lt 100 ]; then
-              echo "::error::ANDROID_KEYSTORE_BASE64 decoded to $size bytes. It is not a keystore."
-              exit 1
-            fi
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "Keystore restored ($size bytes)."
-          else
+
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret is set, so this build is DEBUG-signed and cannot go to Google Play."
+            exit 0
           fi
+
+          # Windows' `certutil -encode` wraps its output in
+          # -----BEGIN CERTIFICATE----- / -----END CERTIFICATE----- and splits
+          # it over CRLF lines, and a copy-paste can add spaces. None of that
+          # is base64. Strip it here rather than expect whoever sets the
+          # secret to get the format exactly right.
+          if ! printf '%s' "$KEYSTORE_BASE64" \
+               | sed -e 's/-----[A-Z ]*-----//g' \
+               | tr -d '[:space:]' \
+               | base64 -d > android/keystore.jks 2> /dev/null; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 could not be decoded, even after removing line breaks and BEGIN/END markers."
+            echo "::error::Re-create it with:  base64 -w0 keystore.jks   (Linux/macOS)  or  certutil -encode keystore.jks keystore.b64   (Windows)"
+            echo "::error::and paste the whole file. A truncated paste is the usual cause."
+            exit 1
+          fi
+
+          size=$(wc -c < android/keystore.jks)
+
+          # Valid base64 is not the same as a keystore. A Java keystore starts
+          # feedfeed; a PKCS12 one, which is what keytool writes by default on
+          # Java 9 and later, starts 30 82. Stopping here gives a clear reason,
+          # rather than a confusing failure later inside Gradle.
+          magic=$(head -c 2 android/keystore.jks | od -An -tx1 | tr -d ' \n')
+          case "$magic" in
+            feed|3082) ;;
+            *)
+              echo "::error::The decoded file is $size bytes starting $magic, which is not a keystore."
+              echo "::error::ANDROID_KEYSTORE_BASE64 holds base64 of some other file."
+              exit 1
+              ;;
+          esac
+
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+          echo "Keystore restored ($size bytes, starts $magic)."
 
       - name: Report what will be signed
         env:
@@ -137,6 +164,14 @@ jobs:
             unzip -l "$f" > /dev/null || { echo "::error::$f is not a valid APK"; exit 1; }
             unzip -l "$f" | grep -q 'AndroidManifest.xml' || { echo "::error::$f has no manifest"; exit 1; }
           done
+
+          # A release build that is not actually signed would install nowhere.
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            for f in out/*.apk; do
+              unzip -l "$f" | grep -qE 'META-INF/.*\.(RSA|DSA|EC)' \
+                || { echo "::error::$f carries no signature block"; exit 1; }
+            done
+          fi
 
           ls -lh out
           {
