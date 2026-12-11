@@ -97,10 +97,15 @@ android {
 }
 
 dependencies {
-    implementation("androidx.appcompat:appcompat:1.8.0")
-    implementation("androidx.core:core:1.19.1")
-    implementation("androidx.core:core-splashscreen:1.2.0")
-    implementation("androidx.webkit:webkit:1.18.0")
+    // Each version is the newest whose AAR metadata declares
+    // minCompileSdk <= 36, checked against the published .aar rather than
+    // assumed. core 1.19.1 was pinned here first and broke the build: it
+    // declares minCompileSdk=37 and needs AGP 9.1.0, so checkAarMetadata
+    // failed before anything compiled.
+    implementation("androidx.appcompat:appcompat:1.8.0")        // minCompileSdk 34
+    implementation("androidx.core:core:1.18.0")                 // minCompileSdk 36
+    implementation("androidx.core:core-splashscreen:1.2.0")     // minCompileSdk 35
+    implementation("androidx.webkit:webkit:1.18.0")             // minCompileSdk 33
 }
 
 // Printed in the CI log so a build can never silently come out unsigned.
