@@ -13,9 +13,9 @@ export const CONFIG = {
   /** Apps Script Web App URL, ending in /exec. */
   API_URL: 'https://script.google.com/macros/s/AKfycby23-S-OtisQWA5j_C5Ts76hfuRIJEADFEaGz7kPajUSjTYJQCL5PA6WIYPbkVExgny/exec',
 
-  /** Shown before the backend replies with the real company name. */
+  /** The application's own name. The company whose books these are is data,
+      and arrives from the backend. */
   APP_NAME: 'Inventory Management',
-  COMPANY_NAME: 'Oakcraft Furniture',
 
   /** API contract this build expects. A mismatch is logged, not hidden. */
   API_VERSION: '0.9.0',
