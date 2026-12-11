@@ -131,7 +131,7 @@ function applyBootstrap(data) {
   if (data.apiVersion && data.apiVersion !== CONFIG.API_VERSION) {
     console.warn(`API version mismatch: backend ${data.apiVersion}, frontend ${CONFIG.API_VERSION}`);
   }
-  document.title = `${data.company?.name || CONFIG.COMPANY_NAME} — ${CONFIG.APP_NAME}`;
+  document.title = CONFIG.APP_NAME;
 }
 
 function showLogin() {
@@ -147,10 +147,10 @@ function renderShell() {
     <div class="app" data-collapsed="${collapsed}" data-drawer="closed">
       <aside class="sidebar">
         <div class="brand">
-          <div class="brand-mark">${esc(initials(state.company?.name))}</div>
+          <div class="brand-mark">${esc(initials(CONFIG.APP_NAME))}</div>
           <div class="brand-text">
-            <div class="brand-name truncate">${esc(state.company?.name || CONFIG.COMPANY_NAME)}</div>
-            <div class="brand-sub">${esc(CONFIG.APP_NAME)}</div>
+            <div class="brand-name truncate">${esc(CONFIG.APP_NAME)}</div>
+            <div class="brand-sub truncate">${esc(state.company?.name || '')}</div>
           </div>
         </div>
         <nav class="nav" data-nav></nav>
