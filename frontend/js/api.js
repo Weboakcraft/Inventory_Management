@@ -324,7 +324,16 @@ export const api = {
    * Rebuilds the snapshot from the ledger. Safe to repeat — it overwrites a
    * derived cache and cannot change what was bought, sold or adjusted.
    */
-  stockRebuild: () => call('stock.rebuild', {}, { timeoutMs: 120000 })
+  stockRebuild: () => call('stock.rebuild', {}, { timeoutMs: 120000 }),
+
+  /**
+   * M8 — documents. All three only read; the server renders the document from
+   * the transaction exactly as it was stored. Safe to retry, and safe to open
+   * twice: the only thing a print adds is the audit line saying it happened.
+   */
+  documentOptions: () => call('documents.options'),
+  documentList:    (opts = {}) => call('documents.list', opts, { timeoutMs: 90000 }),
+  documentGet:     (kind, id, opts = {}) => call('documents.get', { kind, id, ...opts }, { timeoutMs: 90000 })
 };
 
 /* Report connection changes as they happen, so the indicator is honest. */
