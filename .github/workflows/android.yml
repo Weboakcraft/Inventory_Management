@@ -1,0 +1,184 @@
+# Builds the Android app.
+#
+# Two outputs, for two different places:
+#   APK  - a single file anyone can download from a GitHub Release and install
+#          on a phone. This is what is used today.
+#   AAB  - the Android App Bundle Google Play requires for a new app. It is
+#          built every time so that publishing later needs no new work.
+#
+# Signing: the keystore is never in this repository. CI writes it from the
+# ANDROID_KEYSTORE_BASE64 secret. Without that secret the build still runs,
+# but produces a DEBUG apk, named so it cannot be mistaken for a release, and
+# the job summary says why. A debug build is fine for trying the app out and
+# is not acceptable for Play.
+
+name: Build Android app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Attach the build to a GitHub Release'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Render the launcher icons from the SVGs
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin
+          tools/make-icons.sh android
+          count=$(find android/app/src/main/res -name "ic_launcher*.png" | wc -l)
+          test "$count" -eq 10 || { echo "::error::expected 10 launcher PNGs, got $count"; exit 1; }
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.9'
+
+      - name: Restore the signing keystore, if one is configured
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -eu
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/keystore.jks
+            size=$(wc -c < android/keystore.jks)
+            if [ "$size" -lt 100 ]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 decoded to $size bytes. It is not a keystore."
+              exit 1
+            fi
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Keystore restored ($size bytes)."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret is set, so this build is DEBUG-signed and cannot go to Google Play."
+          fi
+
+      - name: Report what will be signed
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle -p android reportSigning --no-daemon
+
+      - name: Build the release APK and bundle
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle -p android \
+            -PversionCode=${{ github.run_number }} \
+            assembleRelease bundleRelease --no-daemon --stacktrace
+
+      - name: Build a debug APK, because no keystore is configured
+        if: steps.signing.outputs.signed != 'true'
+        run: |
+          gradle -p android \
+            -PversionCode=${{ github.run_number }} \
+            assembleDebug --no-daemon --stacktrace
+
+      - name: Collect the files and check they are real
+        id: collect
+        run: |
+          set -eu
+          mkdir -p out
+          version=$(grep '^versionName=' android/gradle.properties | cut -d= -f2)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            apk=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
+            aab=$(find android/app/build/outputs/bundle/release -name '*.aab' | head -1)
+            cp "$apk" "out/InventoryManagement-${version}.apk"
+            cp "$aab" "out/InventoryManagement-${version}.aab"
+          else
+            apk=$(find android/app/build/outputs/apk/debug -name '*.apk' | head -1)
+            cp "$apk" "out/InventoryManagement-${version}-DEBUG-testing-only.apk"
+          fi
+
+          # An APK is a zip. If it does not even open as one, something is
+          # wrong and it must not be published as though it worked.
+          for f in out/*.apk; do
+            unzip -l "$f" > /dev/null || { echo "::error::$f is not a valid APK"; exit 1; }
+            unzip -l "$f" | grep -q 'AndroidManifest.xml' || { echo "::error::$f has no manifest"; exit 1; }
+          done
+
+          ls -lh out
+          {
+            echo "### Android build"
+            echo ""
+            echo "| File | Size |"
+            echo "|---|---|"
+            for f in out/*; do echo "| $(basename "$f") | $(du -h "$f" | cut -f1) |"; done
+            echo ""
+            if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+              echo "Signed with the release keystore. The .aab is the file Google Play takes."
+            else
+              echo "**Debug build.** Fine for trying the app, not acceptable for Google Play."
+              echo "Add the ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS"
+              echo "and ANDROID_KEY_PASSWORD secrets to get a release build."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ steps.collect.outputs.version }}-${{ github.run_number }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish a GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.collect.outputs.version }}-${{ github.run_number }}
+          name: Inventory Management ${{ steps.collect.outputs.version }}
+          body: |
+            Android build ${{ steps.collect.outputs.version }} (build ${{ github.run_number }}).
+
+            **To install:** download the `.apk`, open it on the phone, and allow
+            installing from this source when Android asks. The phone will warn
+            that the app is not from Play; that is expected for a direct install.
+
+            **iPhone:** there is no file to install. Open
+            https://weboakcraft.github.io/Inventory_Management/ in Safari,
+            then Share → Add to Home Screen.
+
+            Signed release: ${{ steps.signing.outputs.signed }}
+          files: out/*
+          draft: false
+          prerelease: false
