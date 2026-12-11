@@ -19,9 +19,9 @@ export function renderLogin(onSignedIn) {
     <div class="login-screen">
       <div class="login-card">
         <div class="login-head">
-          <div class="brand-mark">${esc(initials(CONFIG.COMPANY_NAME))}</div>
-          <h2>${esc(CONFIG.COMPANY_NAME)}</h2>
-          <div class="muted small">${esc(CONFIG.APP_NAME)}</div>
+          <div class="brand-mark">${esc(initials(CONFIG.APP_NAME))}</div>
+          <h2>${esc(CONFIG.APP_NAME)}</h2>
+          <div class="muted small">Sign in to continue</div>
         </div>
         <div data-step></div>
         <div class="row" style="justify-content:center;margin-top:24px">
@@ -48,7 +48,7 @@ export function renderLogin(onSignedIn) {
         <div class="field req">
           <label for="login-email">Work email</label>
           <input class="input" id="login-email" type="email" inputmode="email"
-                 autocomplete="email" placeholder="name@oakcraft.in"
+                 autocomplete="email" placeholder="you@company.com"
                  value="${esc(prefill)}" required />
           <div class="field-error hidden" data-error></div>
         </div>
