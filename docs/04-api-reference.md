@@ -211,10 +211,64 @@ tab to show fifty rows.
 
 ---
 
+## Documents (M8)
+
+| Action | Permission | Returns |
+|---|---|---|
+| `documents.options` | `DOCUMENT` | the kinds, the three GST copy labels, the company block |
+| `documents.list` | `DOCUMENT` | a page of one kind, newest first |
+| `documents.get` | `DOCUMENT` | one document, ready to render |
+
+Six kinds, and what each one is:
+
+| Kind | Prints as | Issued by |
+|---|---|---|
+| `SALES` | Tax Invoice | us |
+| `PURCHASE` | Purchase Record | **the vendor** |
+| `SALES_RETURN` | Credit Note | us |
+| `PURCHASE_RETURN` | Debit Note | us |
+| `RECEIPT` | Receipt | us |
+| `PAYMENT` | Payment Voucher | us |
+
+A purchase is deliberately not called an invoice. The vendor issued that
+document; we only recorded it. Printing our copy as a "Tax Invoice" would be
+claiming to have issued paperwork we never issued, so it prints as a Purchase
+Record, carries no signature block, and says on its face that it must not be
+given to a customer.
+
+### Whether a document is CGST+SGST or IGST
+
+Read from the tax stored on the document, never by comparing the party's state
+code as it stands now. Those codes are edited — all 68 vendors were given one
+in a single afternoon — and a reprint that disagreed with the GST return would
+be worse than no printout. A document with no tax at all reports
+`interStateDecided: false` rather than guessing.
+
+### What a document cannot know
+
+The party's address, GSTIN and state come from the master as it stands today,
+because the headers never stored them. Every document says so in its own
+`notes`, and `partyFromMaster` is true on the response. The `notes` array is
+rendered with the document and printed with it; a caveat that only exists on
+screen is a caveat that does not exist.
+
+### Returns
+
+The return detail tabs store `GST Rate` and `Taxable Value` but no CGST/SGST/
+IGST split, so a credit or debit note rebuilds the split per line, with the odd
+paisa going to CGST. This has to stay identical to `gstFromReturnLines_` in
+`Reports.gs`, or a printed note would not add up to the GST report. A test
+asserts the two agree, and the line totals are reconciled against the stored
+header figures.
+
+Nothing in this module writes to a transaction. The only row it adds is one
+`Audit_Log` line recording that a document was produced, and by whom.
+
+---
+
 ## Actions not yet registered
 
-`ROUTES` in `backend/Api.gs` currently holds the six actions above. Masters,
-purchase, sales, stock, returns, finance and reports are added there as each
-module is built and tested. An unregistered action returns `UNKNOWN_ACTION`
-rather than failing silently, so a half-deployed backend is obvious
-immediately.
+Every module through M8 is registered in `ROUTES` in `backend/Api.gs`. User
+management (M9) is added there once it is built and tested. An unregistered
+action returns `UNKNOWN_ACTION` rather than failing silently, so a
+half-deployed backend is obvious immediately.
