@@ -31,21 +31,26 @@ function hash_(value) {
 /**
  * What each role may do.
  *
- * 'READ' covers every list and every single record. 'REPORT' is separate
- * because a report aggregates: ageing names what each party owes, and
- * profitability shows the margin on every item. Both are reading, so every
- * role that may read at all holds both — but they are kept apart so that a
- * future role can be given the records without the aggregates.
+ * Three permissions are all reading, kept apart on purpose.
+ *
+ * 'READ' covers every list and every single record. 'REPORT' aggregates:
+ * ageing names what each party owes, and profitability shows the margin on
+ * every item. 'DOCUMENT' renders a document fit to issue — a tax invoice, a
+ * credit note, a receipt.
+ *
+ * Every role that may read at all holds all three, but they are separate so a
+ * future role can be given the records without the aggregates, or the records
+ * without the power to print something that looks like issued paperwork.
  *
  * Admin is allowed everything.
  */
 var PERMISSIONS = {
   'Admin':              ['*'],
-  'Manager':            ['READ', 'PURCHASE', 'SALES', 'RETURN', 'PAYMENT', 'STOCK', 'MASTER', 'REPORT'],
-  'Purchase Operator':  ['READ', 'PURCHASE', 'RETURN', 'MASTER_VENDOR', 'REPORT'],
-  'Sales Operator':     ['READ', 'SALES', 'RETURN', 'MASTER_CUSTOMER', 'REPORT'],
-  'Inventory Operator': ['READ', 'STOCK', 'MASTER_ITEM', 'REPORT'],
-  'Read Only':          ['READ', 'REPORT']
+  'Manager':            ['READ', 'PURCHASE', 'SALES', 'RETURN', 'PAYMENT', 'STOCK', 'MASTER', 'REPORT', 'DOCUMENT'],
+  'Purchase Operator':  ['READ', 'PURCHASE', 'RETURN', 'MASTER_VENDOR', 'REPORT', 'DOCUMENT'],
+  'Sales Operator':     ['READ', 'SALES', 'RETURN', 'MASTER_CUSTOMER', 'REPORT', 'DOCUMENT'],
+  'Inventory Operator': ['READ', 'STOCK', 'MASTER_ITEM', 'REPORT', 'DOCUMENT'],
+  'Read Only':          ['READ', 'REPORT', 'DOCUMENT']
 };
 
 function roleAllows_(role, permission) {

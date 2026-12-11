@@ -57,11 +57,11 @@ export function renderDashboard(state) {
     ['Sales', 'Multi-customer entry, stock and credit limits checked'],
     ['Returns', 'Against the original document, debit and credit notes'],
     ['Payments', 'Vendor payments and customer receipts, against what is owed'],
-    ['Reports', 'Summary, GST, ageing, valuation, movement and margin — with CSV']
+    ['Reports', 'Summary, GST, ageing, valuation, movement and margin — with CSV'],
+    ['Documents', 'Tax invoices, credit and debit notes, vouchers — ready to print']
   ];
 
   const next = [
-    ['Documents', 'Printable invoices, notes and receipts'],
     ['User management', 'Adding people and changing what each role may do']
   ];
 
