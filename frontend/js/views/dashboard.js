@@ -328,9 +328,12 @@ async function loadStock() {
     tile({ label: 'Items', value: fmtNum(t.items), sub: `${fmtNum(t.inStock)} with stock on hand`, route: 'items' }),
     tile({ label: 'Total quantity', value: fmtNum(t.quantity), route: 'stock' }),
     tile({ label: 'Stock value', value: fmtMoney(t.value), sub: 'at weighted average rate', route: 'stock' }),
-    tile({ label: 'Needs attention', value: fmtNum(t.needAttention),
-           sub: `${fmtNum(t.outOfStock)} out of stock`,
-           tone: t.needAttention ? 'danger' : null, route: 'stock' })
+    /* Out of stock leads, because the server counts needAttention as below
+       minimum or reorder only - a zero there beside 287 out of stock reads
+       as a fault. Both figures are shown, neither is renamed. */
+    tile({ label: 'Out of stock', value: fmtNum(t.outOfStock),
+           sub: `${fmtNum(t.needAttention)} below minimum or reorder`,
+           tone: t.outOfStock ? 'danger' : null, route: 'stock' })
   ]));
 
   if (all.snapshot?.stale) {
@@ -359,8 +362,10 @@ async function loadStock() {
       )
     : nothingYet('No item is out of stock or below its minimum.');
 
+  /* low.total is the whole filtered set - out of stock, below minimum and
+     reorder together - so the heading counts what the list is about. */
   wrap.appendChild(listCard(
-    t.needAttention ? `Needs attention \u2014 ${fmtNum(t.needAttention)} items` : 'Needs attention',
+    low.total ? `Needs looking at \u2014 ${fmtNum(low.total)} items` : 'Needs looking at',
     'stock', 'See all', body
   ));
   return wrap;
