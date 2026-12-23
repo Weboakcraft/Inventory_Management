@@ -43,7 +43,8 @@ var STOCK_STATUSES = ['OUT_OF_STOCK', 'BELOW_MIN', 'REORDER', 'OK'];
  */
 function stockLive(payload, session) {
   var snap = dbRead('Stock_Snapshot');
-  var itemCount = dbRead('Item_Master').length;
+  var items = dbRead('Item_Master');
+  var itemCount = items.length;
 
   var rebuilt = null;
   if (!snap.length && itemCount) {
@@ -51,11 +52,23 @@ function stockLive(payload, session) {
     snap = dbRead('Stock_Snapshot');
   }
 
+  /* Department scope. Taken from Item_Master, not from the snapshot's own
+     copy of Item Type, because the snapshot is a cache: an item retyped a
+     moment ago must not stay visible to the department that no longer owns it
+     just because nothing has rebuilt the cache yet. */
+  var allowed = allowedItemIds_(session);
+  var typeById = {};
+  items.forEach(function (r) { typeById[str(r['Item ID'])] = str(r['Item Type']); });
+
   var search = normKey(payload.search);
   var category = str(payload.category);
   var status = str(payload.status);
+  var wantType = normKey(payload.itemType);
 
   var rows = snap.filter(function (r) {
+    if (allowed && !allowed[str(r['Item ID'])]) return false;
+    if (wantType && wantType !== 'all' &&
+        normKey(typeById[str(r['Item ID'])] || r['Item Type']) !== wantType) return false;
     if (category && str(r['Category']) !== category) return false;
 
     if (status && status !== 'all') {
@@ -85,7 +98,9 @@ function stockLive(payload, session) {
   });
 
   var page = paginate(rows, payload.page, payload.pageSize);
-  page.rows = page.rows.map(stockPublic_);
+  page.rows = page.rows.map(function (r) {
+    return stockPublic_(r, typeById[str(r['Item ID'])]);
+  });
 
   // Totals describe the filtered set, so the figure on screen answers the
   // question that was actually asked.
@@ -101,12 +116,29 @@ function stockLive(payload, session) {
     value:    money(rows.reduce(function (t, r) { return t + num(r['Stock Value']); }, 0))
   };
 
+  page.scope = {
+    modules: sessionModules_(session),
+    moduleLabels: sessionModuleLabels_(session),
+    all: !allowed,
+    itemTypes: sessionItemTypes_(session)
+  };
+
+  /* When the list is scoped, say so against the scoped catalogue. Comparing a
+     department's rows against every item there is would call a correct list
+     stale and invite a rebuild that changes nothing. */
+  var scopedCatalogue = allowed
+    ? items.filter(function (r) { return !!allowed[str(r['Item ID'])]; }).length
+    : itemCount;
+  var scopedSnapshot = allowed
+    ? snap.filter(function (r) { return !!allowed[str(r['Item ID'])]; }).length
+    : snap.length;
+
   page.snapshot = {
-    coversItems: snap.length,
-    catalogueItems: itemCount,
+    coversItems: scopedSnapshot,
+    catalogueItems: scopedCatalogue,
     // Said out loud so the screen can offer a rebuild instead of the user
     // wondering why an item they just created is missing.
-    stale: snap.length !== itemCount,
+    stale: scopedSnapshot !== scopedCatalogue,
     updatedAt: snap.length ? str(snap[0]['Updated At']) : '',
     rebuiltNow: !!rebuilt
   };
@@ -114,11 +146,14 @@ function stockLive(payload, session) {
   return page;
 }
 
-function stockPublic_(r) {
+function stockPublic_(r, itemTypeNow) {
+  var itemType = itemTypeNow === undefined ? str(r['Item Type']) : str(itemTypeNow);
   return {
     itemId:    str(r['Item ID']),
     code:      str(r['Item Code']),
     name:      str(r['Item Name']),
+    itemType:  itemType,
+    module:    itemTypeModule_(itemType),
     category:  str(r['Category']),
     uom:       str(r['UOM']),
     opening:   qty(r['Opening Stock']),
@@ -145,6 +180,8 @@ function stockItem(payload, session) {
   var item = dbFindById('Item_Master', itemId);
   if (!item) throw new Error('Item ' + itemId + ' was not found.');
 
+  requireItemModule_(session, item);
+
   var snapRow = dbFindById('Stock_Snapshot', itemId);
   var movements = itemLedger(itemId, payload.from, payload.to);
 
@@ -153,12 +190,14 @@ function stockItem(payload, session) {
       itemId:   itemId,
       code:     str(item['Item Code']),
       name:     str(item['Item Name']),
+      itemType: str(item['Item Type']),
+      module:   itemTypeModule_(item['Item Type']),
       category: str(item['Category']),
       uom:      str(item['UOM']),
       minStock: num(item['Min Stock']),
       reorder:  num(item['Reorder Level'])
     },
-    stock: snapRow ? stockPublic_(snapRow) : null,
+    stock: snapRow ? stockPublic_(snapRow, item['Item Type']) : null,
     movements: movements,
     // A reading taken from the ledger right now, so the screen can show the
     // snapshot and the truth side by side if they ever disagree.
@@ -177,7 +216,11 @@ function stockLedgerList(payload, session) {
   var to = toIsoDate(payload.to);
   var includeCancelled = !!payload.includeCancelled;
 
+  var allowed = allowedItemIds_(session);
+
   var rows = dbRead('Stock_Ledger').filter(function (r) {
+    // A movement belongs to the department that owns the item it moved.
+    if (allowed && !allowed[str(r['Item ID'])]) return false;
     if (!includeCancelled && normKey(r['Status']) !== 'active') return false;
     if (itemId && str(r['Item ID']) !== itemId) return false;
     if (type && type !== 'all' && str(r['Movement Type']) !== type) return false;
@@ -240,6 +283,11 @@ function stockLedgerList(payload, session) {
     quantityOut: qty(outQty),
     netQuantity: qty(inQty - outQty),
     inwardValue: money(inValue)
+  };
+  page.scope = {
+    modules: sessionModules_(session),
+    moduleLabels: sessionModuleLabels_(session),
+    all: !allowed
   };
 
   return page;
@@ -314,6 +362,11 @@ function stockAdjust(payload, session) {
 
     var item = itemsById[itemId];
     if (!item) throw new Error('Item ' + itemId + ' on line ' + n + ' was not found.');
+
+    // Stock IN and OUT are exactly what a department is given, and exactly
+    // what it must not do to the other department's goods.
+    requireItemModule_(session, item);
+
     if (normKey(item['Status']) !== 'active') {
       throw new Error('Item ' + str(item['Item Name']) + ' is inactive, so its stock cannot be adjusted.');
     }
@@ -462,7 +515,10 @@ function stockAdjustmentList(payload, session) {
   var to = toIsoDate(payload.to);
   var type = str(payload.adjustmentType);
 
+  var allowed = allowedItemIds_(session);
+
   var rows = dbRead('Stock_Adjustments').filter(function (r) {
+    if (allowed && !allowed[str(r['Item ID'])]) return false;
     if (type && type !== 'all' && str(r['Adjustment Type']) !== type) return false;
     var date = toIsoDate(r['Adjustment Date']);
     if (from && date < from) return false;
@@ -504,7 +560,10 @@ function stockAdjustmentList(payload, session) {
 
 /** What the stock screens need to draw their controls. */
 function stockOptions(payload, session) {
+  var allowed = allowedItemIds_(session);
+
   var items = dbFilter('Item_Master', function (r) {
+    if (allowed && !allowed[str(r['Item ID'])]) return false;
     return normKey(r['Status']) === 'active';
   }).map(function (r) {
     return {
@@ -512,6 +571,8 @@ function stockOptions(payload, session) {
       code:     str(r['Item Code']),
       name:     str(r['Item Name']),
       uom:      str(r['UOM']),
+      itemType: str(r['Item Type']),
+      module:   itemTypeModule_(r['Item Type']),
       category: str(r['Category']),
       rate:     money(r['Purchase Rate'])
     };
@@ -535,6 +596,11 @@ function stockOptions(payload, session) {
   return {
     items: items,
     categories: Object.keys(categories).sort(),
+    itemTypes: sessionItemTypes_(session),
+    modules: sessionModules_(session).map(function (c) {
+      return { code: c, label: MODULES[c].label, itemType: MODULES[c].itemType };
+    }),
+    scopedToModules: !!allowed,
     adjustmentTypes: adjustmentTypes,
     movementTypes: movementTypes,
     stockStatuses: STOCK_STATUSES,

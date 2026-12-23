@@ -327,6 +327,26 @@ export const api = {
   stockRebuild: () => call('stock.rebuild', {}, { timeoutMs: 120000 }),
 
   /**
+   * M9 — users and access. Admin only; the server refuses every one of these
+   * to any other role, whatever the browser sends.
+   */
+  usersOptions: () => call('users.options'),
+  usersList:    (opts = {}) => call('users.list', opts),
+  usersGet:     (id) => call('users.get', { id }),
+
+  /**
+   * Saves one user. No retry: a save that times out may already have granted
+   * access, and sending it twice could create a second account for the same
+   * person under a different id.
+   */
+  usersSave: (id, values) => call('users.save', { id, values }, { retry: false }),
+
+  usersSetStatus: (id, status) => call('users.setStatus', { id, status }, { retry: false }),
+
+  /** Grants or revokes inventory modules. `modules` is an array of codes. */
+  usersSetModules: (id, modules) => call('users.setModules', { id, modules }, { retry: false }),
+
+  /**
    * M8 — documents. All three only read; the server renders the document from
    * the transaction exactly as it was stored. Safe to retry, and safe to open
    * twice: the only thing a print adds is the audit line saying it happened.

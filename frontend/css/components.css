@@ -118,6 +118,19 @@
 .pill-primary { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
 .pill-accent  { background: var(--accent-soft);  color: var(--accent);  border-color: transparent; }
 
+/**
+ * The access pill in the topbar: which stock this account may work on.
+ *
+ * Hidden on a narrow screen, where the topbar has no room for it. The same
+ * words are in the sign-out dialog and on the Users screen, so nothing is lost
+ * on a phone.
+ */
+.scope-pill { white-space: nowrap; }
+
+@media (max-width: 760px) {
+  .scope-pill { display: none; }
+}
+
 /* ---------------- tables ---------------- */
 
 .table-wrap { width: 100%; overflow: auto; }

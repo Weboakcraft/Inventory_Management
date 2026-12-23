@@ -99,7 +99,19 @@ var ROUTES = {
      only row these write is the audit line recording that it was printed. */
   'documents.options': { fn: documentOptions, perm: 'DOCUMENT' },
   'documents.list':    { fn: documentList,    perm: 'DOCUMENT' },
-  'documents.get':     { fn: documentGet,     perm: 'DOCUMENT' }
+  'documents.get':     { fn: documentGet,     perm: 'DOCUMENT' },
+
+  /* M9 — users and access. 'USER' is held by no role but Admin, which is the
+     whole gate: an operator cannot read the user list, let alone grant
+     themselves a module. Every one of these functions checks again what it is
+     about to do, so the permission cannot be lost by a change to this table
+     alone. */
+  'users.options':    { fn: usersOptions,    perm: 'USER' },
+  'users.list':       { fn: usersList,       perm: 'USER' },
+  'users.get':        { fn: usersGet,        perm: 'USER' },
+  'users.save':       { fn: usersSave,       perm: 'USER' },
+  'users.setStatus':  { fn: usersSetStatus,  perm: 'USER' },
+  'users.setModules': { fn: usersSetModules, perm: 'USER' }
 };
 
 function doGet(e) {
@@ -209,6 +221,20 @@ function apiBootstrap_(payload, session) {
         return { code: k, label: MOVEMENT_TYPES[k].label, direction: MOVEMENT_TYPES[k].direction };
       }),
       roles: ROLES,
+      /* The two halves of the warehouse. Sent to every signed-in user, because
+         the screens need the labels to say what they are showing; which of
+         them a person may actually reach is user.modules, above. */
+      modules: MODULE_CODES.map(function (c) {
+        return {
+          code: c,
+          label: MODULES[c].label,
+          department: MODULES[c].department,
+          itemType: MODULES[c].itemType,
+          blurb: MODULES[c].blurb,
+          mine: userModules_(user).indexOf(c) !== -1
+        };
+      }),
+      itemTypes: moduleItemTypes_(),
       locations: dbFilter('Locations', function (r) { return normKey(r['Status']) === 'active'; })
         .map(function (r) { return { id: str(r['Location ID']), name: str(r['Location Name']) }; })
     },

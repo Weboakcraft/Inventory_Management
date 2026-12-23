@@ -159,10 +159,69 @@ is the usual symptom of a stale browser cache after a backend deployment.
 | `STOCK` | adjustments, transfers, snapshot rebuild |
 | `MASTERS` | item, vendor, customer, location masters |
 | `REPORTS` | reports and exports |
-| `ADMIN` | users, settings, everything |
+| `DOCUMENT` | rendering an invoice, note, receipt or voucher |
+| `USER` | users and module access. Held by no role but Admin |
+
+The table above is the permission NAME each route is registered with; the real
+list per role is `PERMISSIONS` in `backend/Auth.gs`, which is the only place
+that decides.
 
 Checked on the server, in `handleAction_`, before the handler runs. The
 frontend also hides what a role cannot use, which is courtesy, not security.
+
+---
+
+## Modules — which stock, as opposed to which action
+
+A permission says what KIND of action the caller may take. A **module** says
+WHICH stock it may touch. They are checked separately, and both are checked on
+the server.
+
+| Code | Module | An item joins it by |
+|---|---|---|
+| `RAW` | Raw Material | `Item Type` = `Raw Material` |
+| `FG` | Finished Goods | `Item Type` = `Finished Goods` |
+
+The caller's modules come from `Modules` on `User_Master`. An Admin holds both
+through the role itself. A blank `Item Type` reads as `DEFAULT_ITEM_TYPE` from
+Settings.
+
+What this changes in a reply:
+
+- **Item-shaped lists** — `masters.list` for items, `stock.live`, `stock.ledger`,
+  `stock.adjustments`, `reports.stockValuation`, `reports.itemMovement`,
+  `reports.profitability` — return only rows for items the caller's modules
+  cover, and carry a `scope` object saying so.
+- **Item-shaped writes** — `masters.save` for items, `stock.adjust`,
+  `purchase.save`, `sales.save`, `returns.save` — are refused line by line when
+  a line names an item outside the caller's modules.
+- **Documents** — `purchase.*`, `sales.*`, `returns.*`, `documents.*` — a
+  document is visible only when EVERY one of its lines is visible. A mixed
+  invoice therefore belongs to a caller holding both modules, and a
+  single-module caller cannot create one.
+- **Company-wide money** — `payments.*`, `reports.summary`, `reports.gst`,
+  `reports.ageing`, and the two voucher kinds of `documents.*` — are refused
+  outright unless the caller holds every module. An invoice is settled whole,
+  so there is no department share of it to return.
+
+A module refusal is an ordinary `ERROR` with a sentence naming the item or
+document and the access the caller does hold.
+
+### `users.*` — Admin only
+
+| Action | Does |
+|---|---|
+| `users.options` | roles, modules and statuses for the form |
+| `users.list` | a page of users, with per-module counts |
+| `users.get` | one user |
+| `users.save` | create or update; `values.Modules` may be an array of codes |
+| `users.setStatus` | activate or deactivate |
+| `users.setModules` | grant or revoke modules, nothing else |
+
+Three refusals are built in, and none of them can be sent past from the
+browser: nobody may change their own role, status or email address; the last
+active Admin cannot be demoted or deactivated; and a non-Admin user must hold
+at least one module.
 
 ---
 
@@ -268,7 +327,7 @@ Nothing in this module writes to a transaction. The only row it adds is one
 
 ## Actions not yet registered
 
-Every module through M8 is registered in `ROUTES` in `backend/Api.gs`. User
-management (M9) is added there once it is built and tested. An unregistered
-action returns `UNKNOWN_ACTION` rather than failing silently, so a
+Every module through M9 is registered in `ROUTES` in `backend/Api.gs`. The
+Settings screen (M10) is added there once it is built and tested. An
+unregistered action returns `UNKNOWN_ACTION` rather than failing silently, so a
 half-deployed backend is obvious immediately.

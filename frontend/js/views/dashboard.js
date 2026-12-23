@@ -27,6 +27,13 @@ const can = (state, perm) => {
   return list.includes('*') || list.includes(perm);
 };
 
+/** Which stock this account may work on, in words. */
+function scopeText(state) {
+  if (state.user?.allModules) return 'All stock';
+  const labels = state.user?.moduleLabels || [];
+  return labels.length ? labels.join(' + ') : 'No stock access';
+}
+
 /* Moving to another screen without importing the shell at load time: app.js
    already imports this file, and a static import back would be a cycle. The
    module is in memory by the time anyone can click, so this resolves at once.
@@ -149,9 +156,10 @@ export function renderDashboard(state) {
               ${esc(state.company?.name || '')} \u00b7 signed in as ${esc(state.user?.role || '')}
             </p>
           </div>
-          <div class="row" style="gap:8px">
+          <div class="row wrap" style="gap:8px">
             <span class="pill pill-primary">FY ${esc(state.config?.financialYear || '')}</span>
             <span class="pill">${esc(state.config?.defaultLocation || 'MAIN')}</span>
+            <span class="pill pill-accent">${esc(scopeText(state))}</span>
           </div>
         </div>
       </div>
@@ -162,7 +170,13 @@ export function renderDashboard(state) {
   const startHost = el('<div></div>');
   page.appendChild(startHost);
 
-  if (can(state, 'REPORT')) {
+  /* Turnover, tax and who owes whom are figures for the business as a whole:
+     an invoice is settled whole, so there is no department's share of them to
+     show. A user limited to one module is told that in a sentence, rather than
+     being shown a block that loads and then fails. */
+  const allModules = !!state.user?.allModules;
+
+  if (can(state, 'REPORT') && allModules) {
     const moneyHost = el('<div class="col" style="gap:8px"></div>');
     page.appendChild(moneyHost);
     block(moneyHost, () => loadMoney(startHost));
@@ -170,6 +184,16 @@ export function renderDashboard(state) {
     const owedHost = el('<div class="col" style="gap:8px"></div>');
     page.appendChild(owedHost);
     block(owedHost, loadOwed);
+  } else if (can(state, 'REPORT')) {
+    page.appendChild(el(`
+      <div class="card"><div class="card-body">
+        <div class="small muted">
+          Turnover, tax and outstanding balances cover the whole company, so they
+          are not shown here. Your access is <b>${esc(scopeText(state))}</b>; the
+          stock figures below, and the reports you can open, are that stock only.
+        </div>
+      </div></div>
+    `));
   }
 
   const stockHost = el('<div class="col" style="gap:8px"></div>');

@@ -18,7 +18,7 @@ export const CONFIG = {
   APP_NAME: 'Inventory Management',
 
   /** API contract this build expects. A mismatch is logged, not hidden. */
-  API_VERSION: '0.9.0',
+  API_VERSION: '1.0.0',
 
   /** How long a request may run before it is abandoned. */
   REQUEST_TIMEOUT_MS: 45000,

@@ -188,6 +188,25 @@ var DOC_KIND_ORDER = ['SALES', 'PURCHASE', 'SALES_RETURN', 'PURCHASE_RETURN', 'R
 /** The three copies a GST invoice is issued in. */
 var DOC_COPY_LABELS = ['Original for Recipient', 'Duplicate for Transporter', 'Triplicate for Supplier'];
 
+/**
+ * Refuses a document this user's departments do not own.
+ *
+ * A goods document - invoice, debit note, credit note - is checked line by
+ * line, the same way the transaction screens check it. A voucher has no lines:
+ * it is money against an invoice as a whole, which belongs to no single
+ * department, so it is open only to a user holding every module.
+ */
+function docRequireModule_(session, kind, id) {
+  if (kind.isVoucher) {
+    requireAllModules_(session, kind.title + 's');
+    return true;
+  }
+  if (kind.detailTab && kind.linkField) {
+    requireDocModule_(session, kind.detailTab, kind.linkField, id, kind.title);
+  }
+  return true;
+}
+
 function docKind_(code) {
   var kind = DOC_KINDS[str(code).toUpperCase()];
   if (!kind) {
@@ -542,6 +561,8 @@ function documentGet(payload, session) {
     throw new Error(kind.title + ' ' + id + ' was not found.');
   }
 
+  docRequireModule_(session, kind, id);
+
   var cancelled = normKey(header['Status']) === 'cancelled';
   var company = docCompany_();
   var party = docParty_(kind, header);
@@ -735,7 +756,16 @@ function documentList(payload, session) {
   var from = toIsoDate(payload && payload.from);
   var to = toIsoDate(payload && payload.to);
 
+  /* A voucher list is money, so it follows the same rule as the voucher
+     itself. A goods list is filtered to the documents this user owns whole. */
+  if (kind.isVoucher) requireAllModules_(session, kind.title + 's');
+
+  var visibleDocs = (!kind.isVoucher && kind.detailTab && kind.linkField)
+    ? allowedDocIds_(session, kind.detailTab, kind.linkField)
+    : null;
+
   var rows = dbRead(kind.headerTab).filter(function (r) {
+    if (visibleDocs && !visibleDocs[str(r[kind.idField])]) return false;
     if (status && status !== 'all' && normKey(r['Status']) !== status) return false;
 
     var date = toIsoDate(r[kind.dateField]);
@@ -771,13 +801,24 @@ function documentList(payload, session) {
 
   page.kind = kind.code;
   page.title = kind.title;
+  page.scope = {
+    modules: sessionModules_(session),
+    moduleLabels: sessionModuleLabels_(session),
+    all: !visibleDocs
+  };
   return page;
 }
 
 /** What the documents screen offers. */
 function documentOptions(payload, session) {
+  var allModules = sessionHasAllModules_(session);
+
   return {
-    kinds: DOC_KIND_ORDER.map(function (code) {
+    /* Vouchers are left out for a department user rather than offered and
+       then refused when they click. */
+    kinds: DOC_KIND_ORDER.filter(function (code) {
+      return allModules || !DOC_KINDS[code].isVoucher;
+    }).map(function (code) {
       var k = DOC_KINDS[code];
       return {
         code: code,
@@ -789,6 +830,11 @@ function documentOptions(payload, session) {
     }),
     copyLabels: DOC_COPY_LABELS,
     company: docCompany_(),
+    scope: {
+      modules: sessionModules_(session),
+      moduleLabels: sessionModuleLabels_(session),
+      all: allModules
+    },
     today: today_()
   };
 }

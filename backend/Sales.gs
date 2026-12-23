@@ -137,7 +137,7 @@ function salesLine_(input, lineNo, item, interState) {
  * Nothing is written here, so a problem in the third customer is found before
  * the first one has touched the sheet.
  */
-function salesPrepare_(block, itemsById) {
+function salesPrepare_(block, itemsById, session) {
   var customerId = str(block.customerId);
   require_(customerId, 'Customer');
 
@@ -169,6 +169,11 @@ function salesPrepare_(block, itemsById) {
 
     var item = itemsById[itemId];
     if (!item) throw new Error('Item ' + itemId + ' on line ' + (i + 1) + ' was not found.');
+
+    /* A sale takes stock OUT. Checked line by line for the same reason a
+       purchase is: a department must not move the other department's goods. */
+    requireItemModule_(session, item);
+
     if (normKey(item['Status']) !== 'active') {
       throw new Error('Item ' + str(item['Item Name']) + ' is inactive and cannot be sold.');
     }
@@ -420,7 +425,7 @@ function salesSave(payload, session) {
   var itemsById = {};
   dbRead('Item_Master').forEach(function (r) { itemsById[str(r['Item ID'])] = r; });
 
-  var prepared = blocks.map(function (b) { return salesPrepare_(b, itemsById); });
+  var prepared = blocks.map(function (b) { return salesPrepare_(b, itemsById, session); });
 
   // Everything that can refuse this entry runs before a single row is written.
   salesCheckInvoiceNumbers_(prepared);
@@ -526,7 +531,12 @@ function salesList(payload, session) {
   var customerId = str(payload.customerId);
   var paymentStatus = str(payload.paymentStatus);
 
+  /* A sale is visible only when every one of its lines is stock this user may
+     see. See allowedDocIds_ in Auth.gs for why it is all-or-nothing. */
+  var visibleDocs = allowedDocIds_(session, 'Sales_Details', 'Sales ID');
+
   var rows = dbRead('Sales_Header').filter(function (r) {
+    if (visibleDocs && !visibleDocs[str(r['Sales ID'])]) return false;
     if (status && status !== 'all' && normKey(r['Status']) !== status) return false;
     if (customerId && str(r['Customer ID']) !== customerId) return false;
     if (paymentStatus && paymentStatus !== 'all' && str(r['Payment Status']) !== paymentStatus) return false;
@@ -597,6 +607,8 @@ function salesGet(payload, session) {
   var header = dbFindById('Sales_Header', id);
   if (!header) throw new Error('Sale ' + id + ' was not found.');
 
+  requireDocModule_(session, 'Sales_Details', 'Sales ID', id, 'Sale');
+
   var lines = dbFilter('Sales_Details', function (r) {
     return str(r['Sales ID']) === id;
   }).sort(function (a, b) { return num(a['Line No']) - num(b['Line No']); });
@@ -665,7 +677,10 @@ function salesOptions(payload, session) {
     stockById[str(r['Item ID'])] = qty(r['Current Stock']);
   });
 
+  var allowedItems = allowedItemIds_(session);
+
   var items = dbFilter('Item_Master', function (r) {
+    if (allowedItems && !allowedItems[str(r['Item ID'])]) return false;
     return normKey(r['Status']) === 'active';
   }).map(function (r) {
     var id = str(r['Item ID']);
@@ -676,6 +691,8 @@ function salesOptions(payload, session) {
       uom:      str(r['UOM']),
       gstRate:  num(r['GST Rate']),
       rate:     money(r['Sales Rate']),
+      itemType: str(r['Item Type']),
+      module:   itemTypeModule_(r['Item Type']),
       category: str(r['Category']),
       inStock:  num(stockById[id] || 0)
     };
@@ -684,6 +701,11 @@ function salesOptions(payload, session) {
   return {
     customers: customers,
     items: items,
+    scope: {
+      modules: sessionModules_(session),
+      moduleLabels: sessionModuleLabels_(session),
+      all: !allowedItems
+    },
     gstRates: GST_RATES,
     allowNegativeStock: settingBool('ALLOW_NEGATIVE_STOCK', 'FALSE'),
     company: {
@@ -707,6 +729,7 @@ function salesOptions(payload, session) {
  */
 function salesCancel(payload, session) {
   requirePermission_(session, 'SALES');
+  requireDocModule_(session, 'Sales_Details', 'Sales ID', str((payload || {}).id), 'Sale');
 
   var id = str(payload.id);
   var reason = str(payload.reason);

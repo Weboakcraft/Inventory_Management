@@ -147,7 +147,7 @@ function purchaseLine_(input, lineNo, item, interState) {
  * Nothing is written here, so a problem in the third vendor is found before
  * the first one has touched the sheet.
  */
-function purchasePrepare_(block, itemsById) {
+function purchasePrepare_(block, itemsById, session) {
   var vendorId = str(block.vendorId);
   require_(vendorId, 'Vendor');
 
@@ -182,6 +182,12 @@ function purchasePrepare_(block, itemsById) {
 
     var item = itemsById[itemId];
     if (!item) throw new Error('Item ' + itemId + ' on line ' + (i + 1) + ' was not found.');
+
+    /* A purchase puts stock IN. Checked line by line, so a department cannot
+       bring the other department's goods into the building, and so a mixed
+       invoice can only be entered by somebody who holds both modules. */
+    requireItemModule_(session, item);
+
     if (normKey(item['Status']) !== 'active') {
       throw new Error('Item ' + str(item['Item Name']) + ' is inactive and cannot be purchased.');
     }
@@ -320,7 +326,7 @@ function purchaseSave(payload, session) {
   var itemsById = {};
   dbRead('Item_Master').forEach(function (r) { itemsById[str(r['Item ID'])] = r; });
 
-  var prepared = blocks.map(function (b) { return purchasePrepare_(b, itemsById); });
+  var prepared = blocks.map(function (b) { return purchasePrepare_(b, itemsById, session); });
 
   // One invoice number per vendor, checked before anything is written.
   purchaseCheckInvoiceNumbers_(prepared);
@@ -466,7 +472,12 @@ function purchaseList(payload, session) {
   var to = toIsoDate(payload.to);
   var vendorId = str(payload.vendorId);
 
+  /* A purchase is visible only when every one of its lines is stock this
+     user may see. See allowedDocIds_ in Auth.gs for why it is all-or-nothing. */
+  var visibleDocs = allowedDocIds_(session, 'Purchase_Details', 'Purchase ID');
+
   var rows = dbRead('Purchase_Header').filter(function (r) {
+    if (visibleDocs && !visibleDocs[str(r['Purchase ID'])]) return false;
     if (status && status !== 'all' && normKey(r['Status']) !== status) return false;
     if (vendorId && str(r['Vendor ID']) !== vendorId) return false;
 
@@ -496,6 +507,11 @@ function purchaseList(payload, session) {
     purchases: active.length,
     grandTotal: money(active.reduce(function (s, r) { return s + num(r['Grand Total']); }, 0)),
     balance:    money(active.reduce(function (s, r) { return s + num(r['Balance Amount']); }, 0))
+  };
+  page.scope = {
+    modules: sessionModules_(session),
+    moduleLabels: sessionModuleLabels_(session),
+    all: !visibleDocs
   };
   return page;
 }
@@ -534,6 +550,8 @@ function purchaseGet(payload, session) {
   var id = str(payload.id);
   var header = dbFindById('Purchase_Header', id);
   if (!header) throw new Error('Purchase ' + id + ' was not found.');
+
+  requireDocModule_(session, 'Purchase_Details', 'Purchase ID', id, 'Purchase');
 
   var lines = dbFilter('Purchase_Details', function (r) {
     return str(r['Purchase ID']) === id;
@@ -584,7 +602,10 @@ function purchaseOptions(payload, session) {
     };
   }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 
+  var allowedItems = allowedItemIds_(session);
+
   var items = dbFilter('Item_Master', function (r) {
+    if (allowedItems && !allowedItems[str(r['Item ID'])]) return false;
     return normKey(r['Status']) === 'active';
   }).map(function (r) {
     return {
@@ -594,6 +615,8 @@ function purchaseOptions(payload, session) {
       uom:      str(r['UOM']),
       gstRate:  num(r['GST Rate']),
       rate:     money(r['Purchase Rate']),
+      itemType: str(r['Item Type']),
+      module:   itemTypeModule_(r['Item Type']),
       category: str(r['Category'])
     };
   }).sort(function (a, b) { return a.code.localeCompare(b.code); });
@@ -601,6 +624,11 @@ function purchaseOptions(payload, session) {
   return {
     vendors: vendors,
     items: items,
+    scope: {
+      modules: sessionModules_(session),
+      moduleLabels: sessionModuleLabels_(session),
+      all: !allowedItems
+    },
     purchaseTypes: PURCHASE_TYPES,
     gstRates: GST_RATES,
     company: {
@@ -622,6 +650,7 @@ function purchaseOptions(payload, session) {
  */
 function purchaseCancel(payload, session) {
   requirePermission_(session, 'PURCHASE');
+  requireDocModule_(session, 'Purchase_Details', 'Purchase ID', str((payload || {}).id), 'Purchase');
 
   var id = str(payload.id);
   var reason = str(payload.reason);

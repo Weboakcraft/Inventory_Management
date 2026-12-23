@@ -195,6 +195,12 @@ function moneyTotals_(spec, from, to) {
  */
 function reportSummary(payload, session) {
   requirePermission_(session, 'REPORT');
+  /* Turnover and tax for the business as a whole. A department's share of it
+     cannot be worked out from these books - an invoice is settled whole - so a
+     user limited to one module is refused rather than shown a figure that
+     describes neither department. The item reports below ARE scoped, and are
+     what a department head should read. */
+  requireAllModules_(session, 'The period summary');
   var period = reportPeriod_(payload);
 
   var purchases       = docTotals_('Purchase_Header', 'Purchase Date', period.from, period.to);
@@ -404,6 +410,7 @@ function gstReconcile_(headerTotals, lineBucket) {
  */
 function reportGst(payload, session) {
   requirePermission_(session, 'REPORT');
+  requireAllModules_(session, 'The GST summary');
   var period = reportPeriod_(payload);
 
   var salesHeads    = eligibleHeaders_('Sales_Header', 'Sales ID', 'Sales Date', period.from, period.to);
@@ -570,6 +577,7 @@ function returnCreditByDocumentAsOn_(returnKind, asOn) {
  */
 function reportAgeing(payload, session) {
   requirePermission_(session, 'REPORT');
+  requireAllModules_(session, 'The ageing report');
 
   var p = payload || {};
   var kind = ageingKind_(p.kind || 'RECEIVABLE');
@@ -741,7 +749,16 @@ function reportStockValuation(payload, session) {
 
   var p = payload || {};
   var computed = computeStockFromLedger();
-  var items = dbRead('Item_Master');
+
+  // Only the stock this user's departments own.
+  var allowedItems = allowedItemIds_(session);
+  var wantType = normKey(p.itemType);
+
+  var items = dbRead('Item_Master').filter(function (r) {
+    if (allowedItems && !allowedItems[str(r['Item ID'])]) return false;
+    if (wantType && wantType !== 'all' && normKey(r['Item Type']) !== wantType) return false;
+    return true;
+  });
 
   var setting_ = str(setting('VALUATION_METHOD', 'WEIGHTED_AVERAGE')).toUpperCase();
   var used = 'WEIGHTED_AVERAGE';
@@ -763,6 +780,7 @@ function reportStockValuation(payload, session) {
     var b = computed[id];
     var quantity = b ? qty(b.current) : 0;
     var avgRate = b ? money(b.avgRate) : 0;
+    var itemType = str(item['Item Type']);
 
     if (quantity === 0) { warn.itemsWithNoStock += 1; return; }
 
@@ -781,6 +799,8 @@ function reportStockValuation(payload, session) {
       itemId: id,
       itemCode: str(item['Item Code']),
       itemName: str(item['Item Name']),
+      itemType: itemType,
+      module: itemTypeModule_(itemType),
       category: category,
       uom: str(item['UOM']),
       quantity: quantity,
@@ -866,6 +886,9 @@ function reportItemMovement(payload, session) {
   var period = reportPeriod_(payload);
   var wantItem = str(p.itemId);
   var wantCategory = normKey(p.category);
+  var wantType = normKey(p.itemType);
+
+  var allowedItems = allowedItemIds_(session);
 
   var itemsById = {};
   dbRead('Item_Master').forEach(function (i) { itemsById[str(i['Item ID'])] = i; });
@@ -878,6 +901,8 @@ function reportItemMovement(payload, session) {
         itemId: id,
         itemCode: item ? str(item['Item Code']) : str(row['Item Code']),
         itemName: item ? str(item['Item Name']) : str(row['Item Name']),
+        itemType: item ? str(item['Item Type']) : '',
+        module: item ? itemTypeModule_(item['Item Type']) : '',
         category: item ? str(item['Category']) : '',
         uom: item ? str(item['UOM']) : '',
         opening: 0, inQty: 0, outQty: 0, closing: 0,
@@ -893,7 +918,13 @@ function reportItemMovement(payload, session) {
 
     var id = str(r['Item ID']);
     if (!id) return;
+    // A movement belongs to whoever owns the item it moved.
+    if (allowedItems && !allowedItems[id]) return;
     if (wantItem && id !== wantItem) return;
+    if (wantType && wantType !== 'all') {
+      var typed = itemsById[id];
+      if (!typed || normKey(typed['Item Type']) !== wantType) return;
+    }
     if (wantCategory) {
       var item = itemsById[id];
       if (!item || normKey(item['Category']) !== wantCategory) return;
@@ -988,6 +1019,8 @@ function reportProfitability(payload, session) {
   var period = reportPeriod_(payload);
 
   var computed = computeStockFromLedger();
+  var allowedItems = allowedItemIds_(session);
+
   var itemsById = {};
   dbRead('Item_Master').forEach(function (i) { itemsById[str(i['Item ID'])] = i; });
 
@@ -1002,6 +1035,8 @@ function reportProfitability(payload, session) {
         itemId: id,
         itemCode: item ? str(item['Item Code']) : str(code),
         itemName: item ? str(item['Item Name']) : str(name),
+        itemType: item ? str(item['Item Type']) : '',
+        module: item ? itemTypeModule_(item['Item Type']) : '',
         category: item ? str(item['Category']) : '',
         uom: item ? str(item['UOM']) : '',
         qtySold: 0, qtyReturned: 0, qtyNet: 0,
@@ -1015,6 +1050,7 @@ function reportProfitability(payload, session) {
 
   dbRead('Sales_Details').forEach(function (d) {
     if (!salesHeads.index[str(d['Sales ID'])]) return;
+    if (allowedItems && !allowedItems[str(d['Item ID'])]) return;
     var b = touch(str(d['Item ID']), d['Item Code'], d['Item Name']);
     b.qtySold = qty(b.qtySold + qty(d['Quantity']));
     b.revenueGross = money(b.revenueGross + money(d['Taxable Value']));
@@ -1022,6 +1058,7 @@ function reportProfitability(payload, session) {
 
   dbRead('Sales_Return_Details').forEach(function (d) {
     if (!srHeads.index[str(d['Return ID'])]) return;
+    if (allowedItems && !allowedItems[str(d['Item ID'])]) return;
     var b = touch(str(d['Item ID']), d['Item Code'], d['Item Name']);
     b.qtyReturned = qty(b.qtyReturned + qty(d['Quantity']));
     b.revenueReturned = money(b.revenueReturned + money(d['Taxable Value']));
@@ -1116,8 +1153,11 @@ function reportOptions(payload, session) {
   requirePermission_(session, 'REPORT');
 
   var fy = str(setting('FINANCIAL_YEAR', '')) || currentFinancialYear();
+
+  var allowedItems = allowedItemIds_(session);
   var categories = {};
   dbRead('Item_Master').forEach(function (i) {
+    if (allowedItems && !allowedItems[str(i['Item ID'])]) return;
     var c = str(i['Category']);
     if (c) categories[c] = true;
   });
@@ -1136,9 +1176,20 @@ function reportOptions(payload, session) {
       matches: method === 'WEIGHTED_AVERAGE'
     },
     buckets: AGEING_BUCKETS.map(function (b) { return b.label; }),
-    reports: REPORT_LIST.map(function (r) {
-      return { id: r.id, label: r.label, blurb: r.blurb, period: r.period };
-    })
+    /* Only the reports this user may actually open. The three company-wide
+       money reports are left out for a department user, instead of being
+       offered and then refused. */
+    reports: REPORT_LIST.filter(function (r) {
+      return !r.companyWide || sessionHasAllModules_(session);
+    }).map(function (r) {
+      return { id: r.id, label: r.label, blurb: r.blurb, period: r.period, companyWide: !!r.companyWide };
+    }),
+    scope: {
+      modules: sessionModules_(session),
+      moduleLabels: sessionModuleLabels_(session),
+      all: sessionHasAllModules_(session),
+      itemTypes: sessionItemTypes_(session)
+    }
   };
 }
 
@@ -1152,9 +1203,9 @@ function reportOptions(payload, session) {
  * as-on date, or nothing at all.
  */
 var REPORT_LIST = [
-  { id: 'summary',        label: 'Period summary',   blurb: 'Bought, sold, returned and settled over a period', period: 'RANGE' },
-  { id: 'gst',            label: 'GST summary',      blurb: 'Slab-wise outward and inward tax, and the net position', period: 'RANGE' },
-  { id: 'ageing',         label: 'Ageing',           blurb: 'Invoice-wise receivables or payables, in age buckets', period: 'AS_ON' },
+  { id: 'summary',        label: 'Period summary',   blurb: 'Bought, sold, returned and settled over a period', period: 'RANGE', companyWide: true },
+  { id: 'gst',            label: 'GST summary',      blurb: 'Slab-wise outward and inward tax, and the net position', period: 'RANGE', companyWide: true },
+  { id: 'ageing',         label: 'Ageing',           blurb: 'Invoice-wise receivables or payables, in age buckets', period: 'AS_ON', companyWide: true },
   { id: 'stockValuation', label: 'Stock valuation',  blurb: 'What the stock on hand is worth', period: 'NONE' },
   { id: 'itemMovement',   label: 'Item movement',    blurb: 'Opening, in, out and closing for a period', period: 'RANGE' },
   { id: 'profitability',  label: 'Profitability',    blurb: 'Revenue against cost of goods, per item', period: 'RANGE' }

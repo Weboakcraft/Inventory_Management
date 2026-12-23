@@ -195,6 +195,14 @@ function rebuildStockSnapshot() {
     var items = dbRead('Item_Master');
     var stamp = nowStamp_();
 
+    /* Written BY HEADER NAME, not by position.
+       setupDatabase() appends a column that the schema added in the middle, so
+       the tab's real order and SCHEMA's order are not the same sheet to sheet.
+       Writing positionally would quietly file every figure one column across
+       on exactly the sheets that have been upgraded. */
+    var headers = dbHeaders('Stock_Snapshot');
+    if (!headers.length) headers = SCHEMA.Stock_Snapshot.columns.slice();
+
     var rows = items.map(function (item) {
       var id = str(item['Item ID']);
       var b = computed[id] || {
@@ -209,33 +217,40 @@ function rebuildStockSnapshot() {
       else if (min > 0 && b.current <= min) status = 'BELOW_MIN';
       else if (reorder > 0 && b.current <= reorder) status = 'REORDER';
 
-      return [
-        id,
-        str(item['Item Code']),
-        str(item['Item Name']),
-        str(item['Category']),
-        str(item['UOM']),
-        qty(b.opening),
-        qty(b.totalIn),
-        qty(b.totalOut),
-        qty(b.current),
-        0,                            // Reserved Stock — filled when orders reserve stock
-        qty(b.current),               // Available = Current - Reserved
-        qty(b.damaged),
-        money(b.avgRate),
-        money(b.value),
-        num(item['Min Stock']),
-        num(item['Max Stock']),
-        num(item['Reorder Level']),
-        b.lastIn,
-        b.lastOut,
-        status,
-        stamp
-      ];
+      var cell = {
+        'Item ID':        id,
+        'Item Code':      str(item['Item Code']),
+        'Item Name':      str(item['Item Name']),
+        // Copied so the stock screens can be filtered by department without
+        // reading the item master again on every request.
+        'Item Type':      str(item['Item Type']),
+        'Category':       str(item['Category']),
+        'UOM':            str(item['UOM']),
+        'Opening Stock':  qty(b.opening),
+        'Total In':       qty(b.totalIn),
+        'Total Out':      qty(b.totalOut),
+        'Current Stock':  qty(b.current),
+        'Reserved Stock': 0,              // filled when orders reserve stock
+        'Available Stock': qty(b.current), // Available = Current - Reserved
+        'Damaged Stock':  qty(b.damaged),
+        'Avg Rate':       money(b.avgRate),
+        'Stock Value':    money(b.value),
+        'Min Stock':      num(item['Min Stock']),
+        'Max Stock':      num(item['Max Stock']),
+        'Reorder Level':  num(item['Reorder Level']),
+        'Last In Date':   b.lastIn,
+        'Last Out Date':  b.lastOut,
+        'Stock Status':   status,
+        'Updated At':     stamp
+      };
+
+      return headers.map(function (h) {
+        return Object.prototype.hasOwnProperty.call(cell, h) ? cell[h] : '';
+      });
     });
 
     var sheet = sheet_('Stock_Snapshot');
-    var cols = SCHEMA.Stock_Snapshot.columns.length;
+    var cols = headers.length;
     if (sheet.getLastRow() > 1) {
       sheet.getRange(2, 1, sheet.getLastRow() - 1, cols).clearContent();
     }

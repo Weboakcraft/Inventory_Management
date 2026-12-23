@@ -6,11 +6,13 @@ as the database.
 
 **Live:** https://weboakcraft.github.io/Inventory_Management/
 
-> **Status: M0 — foundation.**
-> The database, sign-in, stock engine and application shell are built, and the
-> backend is deployed against the live spreadsheet. Purchase, sales, returns,
-> finance and reports are not written yet. Sections that are not built say so
-> on screen; there are no buttons that look real and do nothing.
+> **Status: M9 — role and module based access.**
+> Masters, purchase, sales, returns, stock, payments, reports and documents are
+> built and deployed against the live spreadsheet. The newest addition is
+> department access: two inventory modules, Raw Material and Finished Goods,
+> with every item-shaped screen filtered on the server by the module the signed
+> in user holds. Settings is the only section still unbuilt, and it says so on
+> screen; there are no buttons that look real and do nothing.
 
 ---
 
@@ -99,6 +101,64 @@ empty.
 - **No secrets in this repository.** The signing key is generated at runtime and
   kept in Script Properties.
 
+---
+
+## Who can see what
+
+Two separate questions, deliberately not merged:
+
+| | Answers | Where it lives |
+|---|---|---|
+| **Role** | What KIND of action: read, buy, sell, return, adjust stock, record money | `Role` on `User_Master`, resolved against `PERMISSIONS` in `Auth.gs` |
+| **Module** | WHICH stock those actions may touch | `Modules` on `User_Master`, resolved against `MODULES` in `Auth.gs` |
+
+The Store clerk and the Production clerk hold the **same role** and
+**different modules**. That pair is the whole design.
+
+### The two modules
+
+| Code | Module | Department | An item joins it by |
+|---|---|---|---|
+| `RAW` | Raw Material | Store | `Item Type` = `Raw Material` |
+| `FG` | Finished Goods | Production | `Item Type` = `Finished Goods` |
+
+An item belongs to exactly one module through its `Item Type`, and **everything
+item-shaped is filtered by that one fact, on the server**: the item master,
+live stock, the stock ledger, adjustments, the lines of every purchase, sale
+and return, the invoices and notes those produce, and the stock reports.
+
+- An **Admin** holds both modules through the role itself and is never
+  filtered. Admin is also the only role that can reach Users & Access.
+- A user with **no** module can sign in and will see no stock at all. The Users
+  screen says so in red, because it looks like a fault rather than a setting.
+- A **mixed document** — one invoice carrying both raw material and finished
+  goods — is visible only to somebody holding both modules. Showing it with the
+  other department's lines dropped would misstate its totals, and showing it
+  whole would leak them. A department user cannot create one, because every
+  line is checked on the way in.
+- **Company-wide money** — payments, receipts, the period summary, GST and
+  ageing — is open only to an account holding both modules. An invoice is
+  settled whole, so there is no honest department share of it to show. Those
+  screens are hidden rather than offered and then refused.
+
+### Upgrading an existing database
+
+1. Run `setupDatabase()`. It adds `Modules` to `User_Master` and `Item Type` to
+   `Item_Master` and `Stock_Snapshot`, without touching a single existing value.
+2. Run `backfillItemTypes()` once. Every item created before the column existed
+   is set to `DEFAULT_ITEM_TYPE` from Settings, which ships as `Finished Goods`
+   because that is what the whole catalogue was. It never overwrites a type
+   that is already set, so it is safe to re-run.
+3. Classify the raw material: open **Items**, set `Item Type` to
+   `Raw Material` on the ones that are.
+4. Add the department users in **Users & Access** and grant each one its module.
+5. `Rebuild stock snapshot`, so the cache carries the new column too.
+
+`showAccess()` in the Apps Script editor prints who can reach what, one line
+per user, so the answer can be read rather than worked out from two columns.
+
+---
+
 ### A limit worth stating plainly
 
 Google Sheets is not a transactional database. Batches are protected with a
@@ -133,15 +193,17 @@ Change a value there and it changes everywhere.
 | | Module | State |
 |---|---|---|
 | M0 | Database, sign-in, stock engine, app shell | **Done** |
-| M1 | Item, Vendor and Customer masters | Next |
-| M2 | Purchase — unlimited vendor sections in one session | |
-| M3 | Live stock, item ledger, negative-stock block | |
-| M4 | Sales — unlimited customer sections | |
-| M5 | Purchase and sales returns | |
-| M6 | Payments, receipts, outstanding | |
-| M7 | Dashboard KPIs and charts | |
-| M8 | Reports and exports | |
-| M9 | Android APK | |
+| M1 | Item, Vendor and Customer masters | **Done** |
+| M2 | Purchase — unlimited vendor sections in one session | **Done** |
+| M3 | Live stock, item ledger, negative-stock block | **Done** |
+| M4 | Sales — unlimited customer sections | **Done** |
+| M5 | Purchase and sales returns | **Done** |
+| M6 | Payments, receipts, outstanding | **Done** |
+| M7 | Dashboard KPIs | **Done** |
+| M8 | Reports, exports and printable documents | **Done** |
+| M9 | Users, roles and module based access | **Done** |
+| M10 | Settings screen | Next |
+| M11 | Android APK on the Play Store | |
 
 Each module is finished and tested before the next one starts.
 

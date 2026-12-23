@@ -184,7 +184,13 @@ function paymentStatusFor_(grandTotal, settled) {
  *   allocations: [{ documentId, amount, remarks }]
  * }
  */
+  /* Money is the company's, not a department's. A payment to a vendor or a
+     receipt from a customer settles an invoice as a whole and is not divisible
+     into raw material and finished goods, so there is no honest department
+     view of it. A user limited to one module is refused rather than shown a
+     figure that belongs to neither department. */
 function paymentSave(payload, session) {
+  requireAllModules_(session, 'Recording payments and receipts');
   requirePermission_(session, 'PAYMENT');
 
   var spec = moneyKind_(payload && payload.kind);
@@ -378,6 +384,7 @@ function paymentSave(payload, session) {
  * a return recorded a minute ago is already reflected.
  */
 function paymentOutstanding(payload, session) {
+  requireAllModules_(session, 'Outstanding balances');
   var spec = moneyKind_(payload && payload.kind);
   var partyId = str(payload.partyId);
   require_(partyId, spec.partyLabel);
@@ -434,6 +441,7 @@ function paymentOutstanding(payload, session) {
  * who to pay rather than an empty search box.
  */
 function paymentOptions(payload, session) {
+  requireAllModules_(session, 'Payments and receipts');
   var spec = moneyKind_(payload && payload.kind);
 
   var paidRows = settledByDocument_(spec);
@@ -485,6 +493,7 @@ function paymentOptions(payload, session) {
 
 /** A page of payments or receipts, newest first. */
 function paymentsList(payload, session) {
+  requireAllModules_(session, 'Payments and receipts');
   var spec = moneyKind_(payload && payload.kind);
   var search = normKey(payload.search);
   var status = normKey(payload.status);
@@ -559,6 +568,7 @@ function paymentPublic_(spec, r) {
  * detail view can show what it did rather than only what it was.
  */
 function paymentGet(payload, session) {
+  requireAllModules_(session, 'Payments and receipts');
   var spec = moneyKind_(payload && payload.kind);
   var id = str(payload.id);
 
@@ -592,6 +602,7 @@ function paymentGet(payload, session) {
  * and when it was undone stays readable. The amount becomes payable again.
  */
 function paymentCancel(payload, session) {
+  requireAllModules_(session, 'Payments and receipts');
   requirePermission_(session, 'PAYMENT');
 
   var spec = moneyKind_(payload && payload.kind);

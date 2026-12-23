@@ -36,13 +36,16 @@ var MASTER_DEFS = {
     label: 'Item',
     nameCol: 'Item Name',
     perms: ['MASTER', 'MASTER_ITEM'],
-    searchCols: ['Item Code', 'SKU', 'Item Name', 'Barcode', 'Category', 'Brand', 'HSN Code'],
-    required: ['Item Code', 'Item Name', 'UOM'],
+    /* Item Type decides which department owns this item, so it is required and
+       it is checked against the caller's own modules on every write. */
+    moduleField: 'Item Type',
+    searchCols: ['Item Code', 'SKU', 'Item Name', 'Barcode', 'Item Type', 'Category', 'Brand', 'HSN Code'],
+    required: ['Item Code', 'Item Name', 'UOM', 'Item Type'],
     unique: ['Item Code', 'SKU', 'Barcode'],
     createOnly: ['Opening Stock', 'Opening Rate', 'Opening Date'],
     fields: [
       'Item Code', 'SKU', 'Item Name', 'Barcode',
-      'Category', 'Sub Category', 'Brand', 'Description', 'UOM',
+      'Item Type', 'Category', 'Sub Category', 'Brand', 'Description', 'UOM',
       'HSN Code', 'GST Rate', 'Purchase Rate', 'Sales Rate',
       'Min Stock', 'Max Stock', 'Reorder Level',
       'Avg Daily Consumption', 'Lead Time Days', 'Safety Factor',
@@ -284,6 +287,21 @@ function masterClean_(def, input, isCreate, existing) {
 
   /* ---- item specifics ---- */
 
+  /* Item Type is matched case-insensitively and written back in the spelling
+     the system uses, so 'raw material' typed in the sheet does not become a
+     third kind of item that belongs to nobody. */
+  if (Object.prototype.hasOwnProperty.call(out, 'Item Type') && str(out['Item Type'])) {
+    var wantType = normKey(out['Item Type']);
+    var matched = '';
+    moduleItemTypes_().forEach(function (t) {
+      if (normKey(t) === wantType) matched = t;
+    });
+    if (!matched) {
+      throw new Error('Item Type must be one of: ' + moduleItemTypes_().join(', ') + '.');
+    }
+    out['Item Type'] = matched;
+  }
+
   if (Object.prototype.hasOwnProperty.call(out, 'UOM') && str(out['UOM'])) {
     var uom = str(out['UOM']).toUpperCase();
     requireOneOf_(uom, UOM_LIST, 'UOM');
@@ -410,10 +428,17 @@ function masterCheckUnique_(def, values, ownId) {
  */
 function mastersList(payload, session) {
   var def = masterDef_(payload.entity);
+  var p = payload || {};
   var search = normKey(payload.search);
   var status = normKey(payload.status);
 
+  // Items belong to a department; vendors and customers do not.
+  var allowed = def.moduleField ? allowedItemIds_(session) : null;
+  var wantType = normKey(p.itemType);
+
   var rows = dbRead(def.tab).filter(function (r) {
+    if (allowed && !allowed[str(r[def.key])]) return false;
+    if (wantType && wantType !== 'all' && normKey(r[def.moduleField]) !== wantType) return false;
     if (status && status !== 'all' && normKey(r['Status']) !== status) return false;
     if (!search) return true;
     for (var i = 0; i < def.searchCols.length; i++) {
@@ -436,11 +461,35 @@ function mastersList(payload, session) {
     return masterPublic_(def, r, stock);
   });
 
+  /* Counts describe what this user can see, not what the tab holds. A total
+     that includes the other department's items would be a figure they cannot
+     account for, and subtracting it would be guesswork. */
+  var visible = dbRead(def.tab).filter(function (r) {
+    return !allowed || !!allowed[str(r[def.key])];
+  });
+
   page.counts = {
-    all:      dbRead(def.tab).length,
-    active:   dbFilter(def.tab, function (r) { return normKey(r['Status']) === 'active'; }).length,
-    inactive: dbFilter(def.tab, function (r) { return normKey(r['Status']) === 'inactive'; }).length
+    all:      visible.length,
+    active:   visible.filter(function (r) { return normKey(r['Status']) === 'active'; }).length,
+    inactive: visible.filter(function (r) { return normKey(r['Status']) === 'inactive'; }).length
   };
+
+  if (def.moduleField) {
+    var byType = {};
+    moduleItemTypes_().forEach(function (t) {
+      byType[t] = visible.filter(function (r) { return normKey(r[def.moduleField]) === normKey(t); }).length;
+    });
+    page.byItemType = byType;
+    page.itemTypes = sessionItemTypes_(session);
+    page.scoped = !!allowed;
+    page.moduleLabels = sessionModuleLabels_(session);
+    /* Items created before this column existed. Only an Admin sees them, and
+       only an Admin can put them right, so only an Admin is told. */
+    page.unclassified = allowed ? 0 : visible.filter(function (r) {
+      return !str(r[def.moduleField]);
+    }).length;
+  }
+
   page.entity = str(payload.entity).toLowerCase();
   return page;
 }
@@ -450,6 +499,8 @@ function mastersGet(payload, session) {
   var def = masterDef_(payload.entity);
   var row = dbFindById(def.tab, payload.id);
   if (!row) throw new Error(def.label + ' ' + str(payload.id) + ' was not found.');
+
+  if (def.moduleField) requireItemModule_(session, row);
 
   var stock = def.tab === 'Item_Master' ? currentStockMap() : null;
   return masterPublic_(def, row, stock);
@@ -501,10 +552,20 @@ function mastersSave(payload, session) {
   if (!isCreate) {
     existing = dbFindById(def.tab, id);
     if (!existing) throw new Error(def.label + ' ' + id + ' was not found.');
+    // You may not edit an item that is not yours, whatever you are changing.
+    if (def.moduleField) requireItemModule_(session, existing);
   }
 
   var values = masterClean_(def, payload.values || {}, isCreate, existing);
   masterCheckUnique_(def, values, id);
+
+  /* An item may only be created as, or moved to, a type this user holds.
+     Otherwise a Store clerk could file raw material as finished goods and
+     hand it to the other department, or take a product out of their sight. */
+  if (def.moduleField && Object.prototype.hasOwnProperty.call(values, def.moduleField)) {
+    requireItemModule_(session, { 'Item Name': str(values['Item Name'] || (existing ? existing['Item Name'] : '') || 'This item'),
+                                  'Item Type': values[def.moduleField] });
+  }
 
   // One lock around the whole save, so two people adding the same item code at
   // the same moment cannot both pass the duplicate check.
@@ -594,6 +655,8 @@ function mastersSetStatus(payload, session) {
   var row = dbFindById(def.tab, id);
   if (!row) throw new Error(def.label + ' ' + id + ' was not found.');
 
+  if (def.moduleField) requireItemModule_(session, row);
+
   var want = str(payload.status);
   want = want.charAt(0).toUpperCase() + want.substring(1).toLowerCase();
   requireOneOf_(want, MASTER_STATUSES, 'Status');
@@ -620,9 +683,14 @@ function mastersOptions(payload, session) {
     return { code: code, name: STATE_CODES[code] };
   });
 
+  // Suggestions are drawn only from the items this user is allowed to see, so
+  // a category list cannot hint at what the other department stocks.
+  var allowedItems = allowedItemIds_(session);
+
   var distinct = function (tab, column) {
     var seen = {};
     dbRead(tab).forEach(function (r) {
+      if (tab === 'Item_Master' && allowedItems && !allowedItems[str(r['Item ID'])]) return;
       var v = str(r[column]);
       if (v) seen[v] = true;
     });
@@ -631,6 +699,12 @@ function mastersOptions(payload, session) {
 
   return {
     uoms:         UOM_LIST,
+    /* Only the types this user may file an item under. A single-module user
+       gets one, so the form has nothing to get wrong. */
+    itemTypes:    sessionItemTypes_(session),
+    modules:      sessionModules_(session).map(function (c) {
+      return { code: c, label: MODULES[c].label, itemType: MODULES[c].itemType };
+    }),
     gstRates:     GST_RATES,
     paymentTerms: PAYMENT_TERMS,
     statuses:     MASTER_STATUSES,

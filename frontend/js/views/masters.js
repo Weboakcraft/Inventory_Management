@@ -32,6 +32,8 @@ const SPECS = {
     columns: [
       { label: 'Code',     field: 'Item Code', mono: true },
       { label: 'Name',     field: 'Item Name', grow: true },
+      { label: 'Type',     field: 'Item Type',
+        fmt: (v) => (v ? v : 'not set') },
       { label: 'Category', field: 'Category' },
       { label: 'UOM',      field: 'UOM' },
       { label: 'GST %',    field: 'GST Rate',      num: true,
@@ -54,6 +56,13 @@ const SPECS = {
       {
         group: 'Classification',
         fields: [
+          /* The item type decides which department owns this item, and
+             therefore who can see its stock at all. It is not a label: moving
+             an item between types moves it between departments, so the server
+             refuses a type the person does not hold. */
+          { name: 'Item Type', type: 'select', options: 'itemTypes', required: true, autoSingle: true,
+            help: 'Which department owns this item. Raw Material is the Store; Finished Goods is Production. '
+                + 'It decides who can see this item and its stock.' },
           { name: 'Category',     list: 'categories' },
           { name: 'Sub Category', list: 'subCategories' },
           { name: 'Brand',        list: 'brands' },
@@ -239,6 +248,16 @@ function makeMasterView(key) {
                 <input class="input" id="m-search-${key}" type="search"
                        placeholder="Name, code, mobile, GSTIN…" data-search />
               </div>
+              ${spec.entity === 'items' && (options.itemTypes || []).length > 1
+                ? `<div class="field" style="min-width:170px">
+                     <label for="m-type-${key}">Item type</label>
+                     <select class="select" id="m-type-${key}" data-itemtype>
+                       <option value="all">Both departments</option>
+                       ${options.itemTypes.map((t) =>
+                         `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+                     </select>
+                   </div>`
+                : ''}
               <div class="field" style="min-width:150px">
                 <label for="m-status-${key}">Show</label>
                 <select class="select" id="m-status-${key}" data-status>
@@ -277,7 +296,12 @@ function makeMasterView(key) {
     const searchBox = page.querySelector('[data-search]');
     const statusBox = page.querySelector('[data-status]');
 
-    const view = { page: 1, search: '', status: 'active', last: first };
+    const view = { page: 1, search: '', status: 'active', itemType: 'all', last: first };
+
+    const typeBox = page.querySelector('[data-itemtype]');
+    if (typeBox) {
+      typeBox.onchange = (e) => { view.itemType = e.target.value; view.page = 1; load(); };
+    }
 
     /* ---- painting ---- */
 
@@ -286,7 +310,15 @@ function makeMasterView(key) {
       const { rows, total, page: p, totalPages, counts } = result;
 
       countBox.textContent = counts
-        ? `${counts.active} active · ${counts.inactive} inactive`
+        ? `${counts.active} active · ${counts.inactive} inactive` +
+          /* Somebody who sees four items needs to know whether that is all
+             there is or all they are allowed to see. */
+          (result.scoped && result.moduleLabels?.length
+            ? ` · ${result.moduleLabels.join(' + ')} only`
+            : '') +
+          (result.unclassified
+            ? ` · ${result.unclassified} with no item type`
+            : '')
         : '';
 
       if (!rows.length) {
@@ -376,7 +408,7 @@ function makeMasterView(key) {
       listBox.firstElementChild.appendChild(skeletonRows(5));
       try {
         paint(await api.mastersList(spec.entity, {
-          page: view.page, search: view.search, status: view.status
+          page: view.page, search: view.search, status: view.status, itemType: view.itemType
         }));
       } catch (err) {
         listBox.replaceChildren(el('<div class="card-body"></div>'));
@@ -622,10 +654,24 @@ function buildForm(spec, options, record, { isCreate, readOnly }) {
         });
 
         input.value = value === '' || value === null || value === undefined ? '' : String(value);
+
         // A stored value that is no longer in the list must still be visible.
         if (input.value !== String(value ?? '') ) {
           input.appendChild(el(`<option value="${esc(value)}">${esc(value)} (not in list)</option>`));
           input.value = String(value);
+        }
+
+        /* One real choice and nothing chosen yet: choose it. Somebody who
+           holds a single module has exactly one item type available, and
+           making them pick it from a list of one - or watch the save fail
+           because they did not - is a chore with no decision in it.
+
+           After the stale-value branch, never before it: setting a value the
+           record does not have makes that branch think the record's own value
+           is missing from the list, and it then adds a blank "(not in list)"
+           option and selects it. */
+        if (f.autoSingle && !input.value && list.length === 1) {
+          input.value = typeof list[0] === 'object' ? list[0].name : String(list[0]);
         }
 
       } else if (f.type === 'textarea') {

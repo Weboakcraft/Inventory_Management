@@ -63,6 +63,16 @@ export async function renderStock(state) {
               <input class="input" id="s-search" type="search"
                      placeholder="Item code, name, category…" data-search />
             </div>
+            ${(options.itemTypes || []).length > 1
+              ? `<div class="field" style="min-width:170px">
+                   <label for="s-type">Item type</label>
+                   <select class="select" id="s-type" data-itemtype>
+                     <option value="all">Both departments</option>
+                     ${options.itemTypes.map((t) =>
+                       `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+                   </select>
+                 </div>`
+              : ''}
             <div class="field" style="min-width:160px">
               <label for="s-cat">Category</label>
               <select class="select" id="s-cat" data-category>
@@ -118,7 +128,7 @@ export async function renderStock(state) {
   const pager     = page.querySelector('[data-pager]');
   const pageInfo  = page.querySelector('[data-pageinfo]');
 
-  const view = { page: 1, search: '', category: '', status: 'all', sortBy: 'code' };
+  const view = { page: 1, search: '', category: '', itemType: 'all', status: 'all', sortBy: 'code' };
 
   const kpi = (label, value, note) => el(`
     <div class="card"><div class="card-body">
@@ -157,9 +167,16 @@ export async function renderStock(state) {
   }
 
   function paint(result) {
-    const { rows, total, page: p, totalPages, totals, snapshot } = result;
+    const { rows, total, page: p, totalPages, totals, snapshot, scope } = result;
 
     paintNotice(snapshot);
+
+    /* When the list covers one department only, say so. A short list and a
+       filtered list look identical, and only one of them means "that is all
+       there is". */
+    const scopeNote = scope && !scope.all && scope.moduleLabels?.length
+      ? scope.moduleLabels.join(' + ') + ' only'
+      : '';
 
     kpiBox.replaceChildren(
       kpi('Items', fmtNum(totals.items), `${fmtNum(totals.inStock)} with stock on hand`),
@@ -168,9 +185,8 @@ export async function renderStock(state) {
       kpi('Out of stock', fmtNum(totals.outOfStock), `${fmtNum(totals.needAttention)} need attention`)
     );
 
-    countBox.textContent = snapshot?.updatedAt
-      ? `as at ${fmtDateTime(snapshot.updatedAt)}`
-      : '';
+    countBox.textContent = [scopeNote, snapshot?.updatedAt ? `as at ${fmtDateTime(snapshot.updatedAt)}` : '']
+      .filter(Boolean).join(' · ');
 
     if (!rows.length) {
       listBox.replaceChildren(el('<div class="card-body"></div>'));
@@ -187,7 +203,7 @@ export async function renderStock(state) {
       <div class="table-wrap">
         <table class="tbl">
           <thead><tr>
-            <th>Code</th><th>Item</th><th>Category</th>
+            <th>Code</th><th>Item</th><th>Type</th><th>Category</th>
             <th class="num">In</th><th class="num">Out</th>
             <th class="num">Current</th><th>UOM</th>
             <th class="num">Avg rate</th><th class="num">Value</th>
@@ -204,6 +220,7 @@ export async function renderStock(state) {
         <tr>
           <td class="mono">${esc(row.code)}</td>
           <td>${esc(row.name)}</td>
+          <td class="small muted">${esc(row.itemType || 'not set')}</td>
           <td class="small muted">${esc(row.category || '—')}</td>
           <td class="num">${esc(fmtNum(row.totalIn))}</td>
           <td class="num">${esc(fmtNum(row.totalOut))}</td>
@@ -250,6 +267,10 @@ export async function renderStock(state) {
     timer = setTimeout(() => { view.search = value; view.page = 1; load(); }, 300);
   };
   page.querySelector('[data-category]').onchange = (e) => { view.category = e.target.value; view.page = 1; load(); };
+  const typeBox = page.querySelector('[data-itemtype]');
+  if (typeBox) {
+    typeBox.onchange = (e) => { view.itemType = e.target.value; view.page = 1; load(); };
+  }
   page.querySelector('[data-status]').onchange   = (e) => { view.status = e.target.value; view.page = 1; load(); };
   page.querySelector('[data-sort]').onchange     = (e) => { view.sortBy = e.target.value; view.page = 1; load(); };
   page.querySelector('[data-prev]').onclick = () => { if (view.page > 1) { view.page--; load(); } };

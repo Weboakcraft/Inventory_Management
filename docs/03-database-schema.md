@@ -40,10 +40,10 @@ simultaneous submissions can never be given the same number.
 | Tab | Key | Holds |
 |---|---|---|
 | `Settings` | Key | Company details, valuation method, limits |
-| `User_Master` | User ID | Who may sign in, and their role |
+| `User_Master` | User ID | Who may sign in, their role, and the inventory modules they hold (`Modules`: `RAW`, `FG`, or both) |
 | `OTP_Log` | OTP ID | Sign-in codes. The code itself is **never stored**, only a salted hash |
 | `Locations` | Location ID | Stores and godowns |
-| `Item_Master` | Item ID | Item code, SKU, category, UOM, HSN, GST rate, min/max/reorder, opening stock |
+| `Item_Master` | Item ID | Item code, SKU, `Item Type` (which department owns it), category, UOM, HSN, GST rate, min/max/reorder, opening stock |
 | `Vendor_Master` | Vendor ID | Contact, address, GSTIN, state code, opening balance, terms |
 | `Customer_Master` | Customer ID | As vendors, plus credit limit and shipping address |
 
@@ -153,6 +153,7 @@ Cancelled and reversed rows are excluded. `Available = Current − Reserved`.
 | Issue rows priced at 0 | Rate captured on every movement |
 | No audit | `Audit_Log`, plus Created/Modified By and At |
 | No roles | `Role` in `User_Master`, enforced server-side |
+| One pile of stock for two departments | `Item Type` in `Item_Master` plus `Modules` in `User_Master`: every item-shaped read and write is filtered by the module the caller holds |
 | Whole ledger read every time | `Stock_Snapshot` cache and server-side paging |
 | Double submission possible | `Idempotency_Keys` |
 | One vendor per session | `Batch ID` across many headers |

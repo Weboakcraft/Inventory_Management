@@ -164,12 +164,88 @@ function addFirstAdmin() {
     'Name':       NAME,
     'Email':      EMAIL.toLowerCase(),
     'Role':       'Admin',
+    // An Admin holds every module through the role itself; writing them in
+    // keeps the sheet readable rather than leaving a blank that reads as none.
+    'Modules':    MODULE_CODES.join(','),
     'Status':     'Active',
     'Created By': 'setup'
   });
 
   Logger.log('Admin created: ' + user['User ID'] + ' / ' + user['Email']);
   return user;
+}
+
+/**
+ * Fills in Item Type on items that were created before the column existed.
+ *
+ * Every item in the catalogue at that point was finished goods, so the blank
+ * is filled from DEFAULT_ITEM_TYPE in Settings. This is a one-off tidy-up, not
+ * a guess applied forever: a blank already READS as the default everywhere in
+ * the code, so nothing changes hands here. What it changes is that the column
+ * now says so out loud, and the item screens stop calling these items
+ * unclassified.
+ *
+ * It never overwrites a type that is already set, so it is safe to re-run.
+ */
+function backfillItemTypes() {
+  var fallback = setting('DEFAULT_ITEM_TYPE', 'Finished Goods');
+  var known = moduleItemTypes_();
+  if (known.indexOf(fallback) === -1) {
+    throw new Error(
+      'DEFAULT_ITEM_TYPE in Settings is "' + fallback + '", which is not one of: ' +
+      known.join(', ') + '. Fix the setting before running this.'
+    );
+  }
+
+  var sheet = sheet_('Item_Master');
+  var headers = dbHeaders('Item_Master');
+  var col = headers.indexOf('Item Type') + 1;
+  if (!col) {
+    throw new Error('Item_Master has no Item Type column yet. Run setupDatabase() first.');
+  }
+
+  var rows = dbRead('Item_Master');
+  var filled = 0;
+  rows.forEach(function (r) {
+    if (str(r['Item Type'])) return;
+    sheet.getRange(r._row, col).setValue(fallback);
+    filled += 1;
+  });
+
+  dbInvalidate('Item_Master');
+  var message = filled
+    ? filled + ' item(s) set to "' + fallback + '". ' +
+      (rows.length - filled) + ' already had a type.'
+    : 'Nothing to do: every one of the ' + rows.length + ' items already has an item type.';
+
+  Logger.log(message);
+  try {
+    SpreadsheetApp.getUi().alert('Item types', message, SpreadsheetApp.getUi().ButtonSet.OK);
+  } catch (e) { /* no UI when run from the editor */ }
+  return { filled: filled, total: rows.length, itemType: fallback };
+}
+
+/**
+ * Reports who can reach what, so access can be read off one log line instead
+ * of being worked out from two columns in the user tab.
+ */
+function showAccess() {
+  var lines = dbRead('User_Master').map(function (r) {
+    var mods = userModules_(r);
+    return [
+      str(r['Status']) === 'Active' ? ' ' : 'x',
+      str(r['Email']),
+      str(r['Role']),
+      mods.length ? mods.map(moduleLabel_).join(' + ') : 'NO MODULE'
+    ].join('  |  ');
+  });
+
+  var message = 'x = inactive\n\n' + lines.join('\n');
+  Logger.log(message);
+  try {
+    SpreadsheetApp.getUi().alert('Who can reach what', message, SpreadsheetApp.getUi().ButtonSet.OK);
+  } catch (e) { /* no UI when run from the editor */ }
+  return lines;
 }
 
 /** Adds an IMS menu to the spreadsheet for convenience. */
@@ -179,6 +255,9 @@ function onOpen() {
       .createMenu('Oakcraft IMS')
       .addItem('Set up / upgrade database', 'setupDatabase')
       .addItem('Rebuild stock snapshot', 'rebuildStockSnapshot')
+      .addSeparator()
+      .addItem('Fill blank item types', 'backfillItemTypes')
+      .addItem('Who can reach what', 'showAccess')
       .addToUi();
   } catch (e) { /* ignore */ }
 }

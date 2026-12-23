@@ -30,7 +30,14 @@ var MOVEMENT_TYPES = {
   DAMAGE:             { label: 'Damage',              direction: 'OUT' }
 };
 
-/** Roles. Permissions are resolved server-side in Auth.gs. */
+/**
+ * Roles. Permissions are resolved server-side in Auth.gs.
+ *
+ * A role says what KIND of action a person may take. It does not say WHICH
+ * stock they may take it on: that is the Modules column on User_Master, read
+ * through MODULES in Auth.gs. The two are separate because the Store clerk and
+ * the Production clerk do the same things, to different goods.
+ */
 var ROLES = ['Admin', 'Manager', 'Purchase Operator', 'Sales Operator', 'Inventory Operator', 'Read Only'];
 
 /** ID prefixes. Counters live in the Settings tab. */
@@ -77,7 +84,7 @@ var SCHEMA = {
     key: 'User ID',
     freeze: 1,
     columns: [
-      'User ID', 'Name', 'Email', 'Role', 'Phone', 'Status',
+      'User ID', 'Name', 'Email', 'Role', 'Modules', 'Phone', 'Status',
       'Created By', 'Created At', 'Modified By', 'Modified At'
     ]
   },
@@ -99,7 +106,7 @@ var SCHEMA = {
     freeze: 1,
     columns: [
       'Item ID', 'Item Code', 'SKU', 'Item Name', 'Barcode',
-      'Category', 'Sub Category', 'Brand', 'Description', 'UOM',
+      'Item Type', 'Category', 'Sub Category', 'Brand', 'Description', 'UOM',
       'HSN Code', 'GST Rate', 'Purchase Rate', 'Sales Rate',
       'Min Stock', 'Max Stock', 'Reorder Level',
       'Avg Daily Consumption', 'Lead Time Days', 'Safety Factor',
@@ -270,7 +277,7 @@ var SCHEMA = {
     key: 'Item ID',
     freeze: 1,
     columns: [
-      'Item ID', 'Item Code', 'Item Name', 'Category', 'UOM',
+      'Item ID', 'Item Code', 'Item Name', 'Item Type', 'Category', 'UOM',
       'Opening Stock', 'Total In', 'Total Out', 'Current Stock',
       'Reserved Stock', 'Available Stock', 'Damaged Stock',
       'Avg Rate', 'Stock Value',
@@ -359,6 +366,7 @@ var DEFAULT_SETTINGS = [
   ['VALUATION_METHOD',    'WEIGHTED_AVERAGE',    'WEIGHTED_AVERAGE | FIFO | LAST_PURCHASE_RATE'],
   ['ALLOW_NEGATIVE_STOCK', 'FALSE',              'TRUE lets stock go below zero. Keep FALSE.'],
   ['DEFAULT_LOCATION',    'MAIN',                'Location used when none is chosen'],
+  ['DEFAULT_ITEM_TYPE',   'Finished Goods',      'What an item with a blank Item Type counts as. Raw Material | Finished Goods'],
   ['OTP_DIGITS',          '4',                   'Digits in a sign-in code, 4 to 8'],
   ['OTP_VALIDITY_MINUTES', '10',                 'How long a login OTP stays valid'],
   ['OTP_MAX_ATTEMPTS',    '5',                   'Wrong OTP tries before the code is burnt'],

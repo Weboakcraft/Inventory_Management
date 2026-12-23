@@ -20,6 +20,7 @@ import { renderPayments } from './views/payments.js';
 import { renderStock, renderLedger, renderAdjustments } from './views/stock.js';
 import { renderReports } from './views/reports.js';
 import { renderDocuments } from './views/documents.js';
+import { renderUsers } from './views/users.js';
 
 /** Application state. One object, so nothing reads stale data from elsewhere. */
 export const state = {
@@ -33,7 +34,12 @@ export const state = {
 };
 
 /**
- * Navigation. `perm` hides an entry the role cannot use.
+ * Navigation.
+ *
+ * `perm` hides an entry the role cannot use. `allModules` hides one that
+ * covers the whole company rather than a department, so a user limited to Raw
+ * Material or Finished Goods is not offered a screen the server will refuse.
+ *
  * Hiding is for tidiness only; the backend refuses the action regardless.
  */
 const NAV = [
@@ -55,12 +61,15 @@ const NAV = [
   { id: 'vendors',   label: 'Vendors',   icon: '◈', perm: 'READ' },
   { id: 'customers', label: 'Customers', icon: '◉', perm: 'READ' },
 
-  { group: 'Finance' },
-  { id: 'payments',  label: 'Payments & Receipts', icon: '₹', perm: 'READ' },
+  { group: 'Finance', allModules: true },
+  { id: 'payments',  label: 'Payments & Receipts', icon: '₹', perm: 'READ', allModules: true },
 
   { group: 'Analysis' },
   { id: 'reports',   label: 'Reports',   icon: '◰', perm: 'REPORT' },
   { id: 'documents', label: 'Documents', icon: '🖨', perm: 'DOCUMENT' },
+
+  { group: 'Administration', needsModules: true },
+  { id: 'users',     label: 'Users & Access', icon: '👤', perm: 'USER', needsModules: true },
   { id: 'settings',  label: 'Settings', icon: '⚙', perm: 'READ',   soon: true }
 ];
 
@@ -73,6 +82,7 @@ const ROUTES = {
   payments:  renderPayments,
   reports:   renderReports,
   documents: renderDocuments,
+  users:     renderUsers,
   stock:     renderStock,
   ledger:    renderLedger,
   adjust:    renderAdjustments,
@@ -85,6 +95,31 @@ const can = (perm) => {
   const list = state.user?.permissions || [];
   return list.includes('*') || list.includes(perm);
 };
+
+/**
+ * Which stock this person may work on, in words.
+ *
+ * Shown in the topbar on every screen, because a filtered list and an empty
+ * one look identical: somebody who sees four items needs to know whether that
+ * is all there is or all they are allowed.
+ */
+function scopeLabel() {
+  const labels = state.user?.moduleLabels || [];
+  if (!labels.length) return 'No stock access';
+  if (state.user?.allModules) return 'All stock';
+  return labels.join(' + ');
+}
+
+/** True when this person sees only part of the catalogue. */
+export function isScoped() {
+  return !!state.user && !state.user.allModules;
+}
+
+/** The item types this person may file an item under. */
+export function myItemTypes() {
+  const mods = state.lists?.modules || [];
+  return mods.filter((m) => m.mine).map((m) => m.itemType);
+}
 
 /* ---------------- boot ---------------- */
 
@@ -123,6 +158,20 @@ async function boot() {
 
 function applyBootstrap(data) {
   state.user = data.user;
+
+  /* GitHub Pages redeploys the moment this is pushed; the Apps Script backend
+     is updated by hand afterwards, so for a while this build talks to a
+     backend that has never heard of modules. Such a backend applies no module
+     filtering at all, so the honest reading of "no modules field" is full
+     access — telling the user they are restricted, and hiding screens that do
+     still work, would be the lie. `modulesUnknown` also hides Users & Access,
+     which that backend cannot serve. */
+  if (state.user && !Array.isArray(state.user.modules)) {
+    state.user.modules = [];
+    state.user.moduleLabels = [];
+    state.user.allModules = true;
+    state.user.modulesUnknown = true;
+  }
   state.company = data.company;
   state.config = data.config;
   state.lists = data.lists;
@@ -169,6 +218,8 @@ function renderShell() {
         </div>
         <span class="spacer"></span>
         <button class="btn btn-ghost btn-icon" data-theme-toggle aria-label="Switch theme"></button>
+        ${state.user?.modulesUnknown ? '' : `<span class="pill pill-primary scope-pill" data-scope
+              title="The stock your account has access to">${esc(scopeLabel())}</span>`}
         <button class="btn btn-ghost" data-user style="gap:8px">
           <span class="avatar">${esc(initials(state.user?.name))}</span>
           <span class="small truncate" style="max-width:120px">${esc(state.user?.name || '')}</span>
@@ -187,12 +238,20 @@ function renderShell() {
 }
 
 function buildNav(nav, app) {
+  const allModules = !!state.user?.allModules;
+
   NAV.forEach((entry) => {
     if (entry.group) {
+      // A heading with every entry hidden under it would be a heading over
+      // nothing, so the heading carries the same conditions.
+      if (entry.allModules && !allModules) return;
+      if (entry.needsModules && state.user?.modulesUnknown) return;
       nav.appendChild(el(`<div class="nav-group">${esc(entry.group)}</div>`));
       return;
     }
     if (entry.perm && !can(entry.perm)) return;
+    if (entry.allModules && !allModules) return;
+    if (entry.needsModules && state.user?.modulesUnknown) return;
 
     const item = el(`
       <button class="nav-item" data-route="${esc(entry.id)}" title="${esc(entry.label)}">
@@ -246,7 +305,7 @@ function wireTopbar(app) {
     const { confirmDialog } = await import('./ui.js');
     const out = await confirmDialog({
       title: 'Sign out',
-      message: `Signed in as ${state.user.email} (${state.user.role}). Sign out now?`,
+      message: `Signed in as ${state.user.email} — ${state.user.role}, ${scopeLabel().toLowerCase()}. Sign out now?`,
       confirmLabel: 'Sign out'
     });
     if (!out) return;
@@ -280,6 +339,17 @@ export function navigate(routeId) {
   const entry = NAV.find((n) => n.id === routeId);
   if (entry?.perm && !can(entry.perm)) {
     toast('You do not have access to that section.', 'warn');
+    return;
+  }
+  if (entry?.needsModules && state.user?.modulesUnknown) {
+    toast('That section needs the updated backend. Deploy backend/ in Apps Script first.', 'warn');
+    return;
+  }
+  if (entry?.allModules && !state.user?.allModules) {
+    toast(
+      `${entry.label} covers the whole company. Your access is ${scopeLabel().toLowerCase()}.`,
+      'warn'
+    );
     return;
   }
 

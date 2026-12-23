@@ -222,6 +222,16 @@ function returnLine_(input, lineNo, resolved, interState) {
 function returnSave(payload, session) {
   requirePermission_(session, 'RETURN');
 
+  /* A return moves stock, so it is checked the same way a purchase or a sale
+     is: against the ORIGINAL document, because a return may only name lines
+     that document already carries. If any of those lines is outside this
+     user's modules, the original is not theirs to return against. */
+  var kindForModule = returnKind_(payload && payload.kind);
+  requireDocModule_(
+    session, kindForModule.originDetailTab, kindForModule.originKeyField,
+    str((payload || {}).originalId), kindForModule.originKeyField
+  );
+
   var spec = returnKind_(payload && payload.kind);
   var originalId = str(payload.originalId);
   require_(originalId, 'Original ' + spec.originKeyField);
@@ -465,7 +475,10 @@ function returnSearchOriginals(payload, session) {
     (detailsByDoc[docId] = detailsByDoc[docId] || []).push(d);
   });
 
+  var visibleDocs = allowedDocIds_(session, spec.originDetailTab, spec.originKeyField);
+
   var rows = dbRead(spec.originTab).filter(function (h) {
+    if (visibleDocs && !visibleDocs[str(h[spec.originKeyField])]) return false;
     if (normKey(h['Status']) === 'cancelled') return false;
     if (!search) return true;
     return normKey(h[spec.originKeyField]).indexOf(search) !== -1 ||
@@ -501,6 +514,11 @@ function returnSearchOriginals(payload, session) {
     noteLabel: spec.noteLabel,
     documents: documents,
     matched: rows.length,
+    scope: {
+      modules: sessionModules_(session),
+      moduleLabels: sessionModuleLabels_(session),
+      all: !visibleDocs
+    },
     today: today_()
   };
 }
@@ -508,6 +526,12 @@ function returnSearchOriginals(payload, session) {
 /** One original document, line by line, with what is still returnable. */
 function returnGetOriginal(payload, session) {
   var spec = returnKind_(payload && payload.kind);
+
+  requireDocModule_(
+    session, spec.originDetailTab, spec.originKeyField,
+    str(payload.originalId), spec.originKeyField
+  );
+
   var original = returnOriginal_(spec, str(payload.originalId));
   var h = original.header;
 
@@ -552,7 +576,11 @@ function returnsList(payload, session) {
   var from = toIsoDate(payload.from);
   var to = toIsoDate(payload.to);
 
+  /* Visible only when every line of the note is stock this user may see. */
+  var visibleDocs = allowedDocIds_(session, spec.detailTab, 'Return ID');
+
   var rows = dbRead(spec.headerTab).filter(function (r) {
+    if (visibleDocs && !visibleDocs[str(r['Return ID'])]) return false;
     if (status && status !== 'all' && normKey(r['Status']) !== status) return false;
 
     var date = toIsoDate(r['Return Date']);
@@ -582,6 +610,11 @@ function returnsList(payload, session) {
   };
   page.kind = spec.kind;
   page.noteLabel = spec.noteLabel;
+  page.scope = {
+    modules: sessionModules_(session),
+    moduleLabels: sessionModuleLabels_(session),
+    all: !visibleDocs
+  };
   return page;
 }
 
@@ -618,6 +651,8 @@ function returnGet(payload, session) {
 
   var header = dbFindById(spec.headerTab, id);
   if (!header) throw new Error('Return ' + id + ' was not found.');
+
+  requireDocModule_(session, spec.detailTab, 'Return ID', id, spec.label);
 
   var lines = dbFilter(spec.detailTab, function (r) {
     return str(r['Return ID']) === id;
@@ -658,6 +693,8 @@ function returnCancel(payload, session) {
 
   var spec = returnKind_(payload && payload.kind);
   var id = str(payload.id);
+
+  requireDocModule_(session, spec.detailTab, 'Return ID', id, spec.label);
   var reason = str(payload.reason);
   if (!reason) throw new Error('Give a reason for cancelling, so the record explains itself later.');
 
