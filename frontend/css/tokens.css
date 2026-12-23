@@ -6,6 +6,16 @@
    ========================================================================== */
 
 :root {
+  /*
+   * Tell the browser which scheme the page is painted in, so that the
+   * controls it draws itself - checkboxes, select menus, scrollbars, the
+   * date picker - match. Without this the browser follows the operating
+   * system instead, and a machine set to dark drew dark grey checkboxes on
+   * our light screens, where they read as bullets rather than boxes. This
+   * must mirror the theme rules below exactly.
+   */
+  color-scheme: light;
+
   /* ---- brand palette: LIGHT ---- */
   --bg:            #f6f9fe;
   --text:          #07152f;
@@ -91,6 +101,8 @@
    ========================================================================== */
 
 [data-theme="dark"] {
+  color-scheme: dark;
+
   --bg:       #0b1220;
   --text:     #eef2f8;
   --card:     #111a2b;
@@ -117,6 +129,8 @@
 /* Follow the device until the user picks a theme themselves. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+
     --bg:       #0b1220;
     --text:     #eef2f8;
     --card:     #111a2b;
