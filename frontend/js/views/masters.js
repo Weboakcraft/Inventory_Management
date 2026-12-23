@@ -61,7 +61,8 @@ const SPECS = {
              an item between types moves it between departments, so the server
              refuses a type the person does not hold. */
           { name: 'Item Type', type: 'select', options: 'itemTypes', required: true, autoSingle: true,
-            help: 'Which department owns this item. Raw Material is the Store; Finished Goods is Production. '
+            help: 'Which department owns this item: the Store holds Raw Material, Production '
+                + 'holds Finished Goods, and Import holds ready-made goods bought in to sell. '
                 + 'It decides who can see this item and its stock.' },
           { name: 'Category',     list: 'categories' },
           { name: 'Sub Category', list: 'subCategories' },

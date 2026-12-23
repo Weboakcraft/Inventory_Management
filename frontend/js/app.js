@@ -37,8 +37,8 @@ export const state = {
  * Navigation.
  *
  * `perm` hides an entry the role cannot use. `allModules` hides one that
- * covers the whole company rather than a department, so a user limited to Raw
- * Material or Finished Goods is not offered a screen the server will refuse.
+ * covers the whole company rather than a department, so a user who holds some
+ * departments but not all is not offered a screen the server will refuse.
  *
  * Hiding is for tidiness only; the backend refuses the action regardless.
  */

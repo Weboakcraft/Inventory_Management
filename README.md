@@ -9,7 +9,8 @@ as the database.
 > **Status: M9 — role and module based access.**
 > Masters, purchase, sales, returns, stock, payments, reports and documents are
 > built and deployed against the live spreadsheet. The newest addition is
-> department access: two inventory modules, Raw Material and Finished Goods,
+> department access: three inventory modules - Raw Material, Finished Goods
+> and Imported Finished Goods -
 > with every item-shaped screen filtered on the server by the module the signed
 > in user holds. Settings is the only section still unbuilt, and it says so on
 > screen; there are no buttons that look real and do nothing.
@@ -115,29 +116,34 @@ Two separate questions, deliberately not merged:
 The Store clerk and the Production clerk hold the **same role** and
 **different modules**. That pair is the whole design.
 
-### The two modules
+### The three modules
 
 | Code | Module | Department | An item joins it by |
 |---|---|---|---|
 | `RAW` | Raw Material | Store | `Item Type` = `Raw Material` |
 | `FG` | Finished Goods | Production | `Item Type` = `Finished Goods` |
+| `IMP` | Imported Finished Goods | Import | `Item Type` = `Imported Finished Goods` |
+
+Finished Goods is what the workshop makes; Imported Finished Goods is
+ready-made product bought in to sell as it is. They are counted apart because
+they are bought, costed and answered for by different people.
 
 An item belongs to exactly one module through its `Item Type`, and **everything
 item-shaped is filtered by that one fact, on the server**: the item master,
 live stock, the stock ledger, adjustments, the lines of every purchase, sale
 and return, the invoices and notes those produce, and the stock reports.
 
-- An **Admin** holds both modules through the role itself and is never
+- An **Admin** holds every module through the role itself and is never
   filtered. Admin is also the only role that can reach Users & Access.
 - A user with **no** module can sign in and will see no stock at all. The Users
   screen says so in red, because it looks like a fault rather than a setting.
-- A **mixed document** — one invoice carrying both raw material and finished
-  goods — is visible only to somebody holding both modules. Showing it with the
+- A **mixed document** — one invoice carrying two departments' stock — is
+  visible only to somebody holding both of them. Showing it with the
   other department's lines dropped would misstate its totals, and showing it
   whole would leak them. A department user cannot create one, because every
   line is checked on the way in.
 - **Company-wide money** — payments, receipts, the period summary, GST and
-  ageing — is open only to an account holding both modules. An invoice is
+  ageing — is open only to an account holding every module. An invoice is
   settled whole, so there is no honest department share of it to show. Those
   screens are hidden rather than offered and then refused.
 
@@ -149,8 +155,9 @@ and return, the invoices and notes those produce, and the stock reports.
    is set to `DEFAULT_ITEM_TYPE` from Settings, which ships as `Finished Goods`
    because that is what the whole catalogue was. It never overwrites a type
    that is already set, so it is safe to re-run.
-3. Classify the raw material: open **Items**, set `Item Type` to
-   `Raw Material` on the ones that are.
+3. Classify the rest: open **Items** and set `Item Type` to `Raw Material` on
+   the raw material, and to `Imported Finished Goods` on anything bought in
+   ready to sell.
 4. Add the department users in **Users & Access** and grant each one its module.
 5. `Rebuild stock snapshot`, so the cache carries the new column too.
 

@@ -185,7 +185,7 @@ function purchasePrepare_(block, itemsById, session) {
 
     /* A purchase puts stock IN. Checked line by line, so a department cannot
        bring the other department's goods into the building, and so a mixed
-       invoice can only be entered by somebody who holds both modules. */
+       invoice can only be entered by somebody who holds all of them. */
     requireItemModule_(session, item);
 
     if (normKey(item['Status']) !== 'active') {

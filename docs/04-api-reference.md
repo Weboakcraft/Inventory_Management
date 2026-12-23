@@ -181,10 +181,11 @@ the server.
 |---|---|---|
 | `RAW` | Raw Material | `Item Type` = `Raw Material` |
 | `FG` | Finished Goods | `Item Type` = `Finished Goods` |
+| `IMP` | Imported Finished Goods | `Item Type` = `Imported Finished Goods` |
 
-The caller's modules come from `Modules` on `User_Master`. An Admin holds both
-through the role itself. A blank `Item Type` reads as `DEFAULT_ITEM_TYPE` from
-Settings.
+The caller's modules come from `Modules` on `User_Master`. An Admin holds all
+of them through the role itself. A blank `Item Type` reads as
+`DEFAULT_ITEM_TYPE` from Settings.
 
 What this changes in a reply:
 
@@ -197,7 +198,7 @@ What this changes in a reply:
   a line names an item outside the caller's modules.
 - **Documents** — `purchase.*`, `sales.*`, `returns.*`, `documents.*` — a
   document is visible only when EVERY one of its lines is visible. A mixed
-  invoice therefore belongs to a caller holding both modules, and a
+  invoice therefore belongs to a caller holding every module it touches, and a
   single-module caller cannot create one.
 - **Company-wide money** — `payments.*`, `reports.summary`, `reports.gst`,
   `reports.ageing`, and the two voucher kinds of `documents.*` — are refused

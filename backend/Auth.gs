@@ -100,7 +100,7 @@ function requireAnyPermission_(session, permissions) {
  * master, live stock, the ledger, adjustments, the lines of a purchase, a sale
  * or a return, the documents those produce, and the item reports.
  *
- * Admin holds both modules and is never filtered.
+ * Admin holds every module and is never filtered.
  */
 var MODULES = {
   RAW: {
@@ -116,11 +116,18 @@ var MODULES = {
     department: 'Production',
     itemType: 'Finished Goods',
     blurb: 'Manufactured product, counted once it is ready to sell.'
+  },
+  IMP: {
+    code: 'IMP',
+    label: 'Imported Finished Goods',
+    department: 'Import',
+    itemType: 'Imported Finished Goods',
+    blurb: 'Ready-made product bought in to sell as it is, never made here.'
   }
 };
 
 /** Module codes, in the order a screen should offer them. */
-var MODULE_CODES = ['RAW', 'FG'];
+var MODULE_CODES = ['RAW', 'FG', 'IMP'];
 
 /** The Item Type values, in the same order. */
 function moduleItemTypes_() {

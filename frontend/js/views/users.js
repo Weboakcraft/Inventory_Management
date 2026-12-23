@@ -5,11 +5,13 @@
  * the backend:
  *
  *   ROLE    — what KIND of action: read, buy, sell, adjust stock, record money.
- *   MODULES — WHICH stock those actions may touch: Raw Material, Finished
- *             Goods, or both.
+ *   MODULES — WHICH stock those actions may touch. One line per department:
+ *             Raw Material, Finished Goods, Imported Finished Goods.
  *
- * The Store clerk and the Production clerk hold the same role and different
- * modules. That is the whole point of the pair.
+ * The Store clerk, the Production clerk and whoever handles imported stock
+ * hold the same role and different modules. That is the whole point of the
+ * pair. The list is never hard-coded here: it comes from the server, so a new
+ * department shows up on this screen on its own.
  *
  * Nothing on this screen is protection. Every button here asks the server,
  * which checks the caller's own role before it changes anything, and refuses
@@ -123,10 +125,10 @@ export async function renderUsers(state) {
           <ul class="small muted" style="margin:0;padding-left:18px;line-height:1.9">
             ${options.modules.map((m) => `<li><b>${esc(m.label)}</b> (${esc(m.department)} department)
               — items whose type is “${esc(m.itemType)}”. ${esc(m.blurb)}</li>`).join('')}
-            <li>An <b>Admin</b> holds both modules through the role itself, and is the
+            <li>An <b>Admin</b> holds every module through the role itself, and is the
               only role that can reach this screen.</li>
             <li>Payments, receipts, the period summary, GST and ageing cover the whole
-              company, so they are open only to an account that holds both modules.</li>
+              company, so they are open only to an account that holds every module.</li>
           </ul>
         </div>
       </div>
@@ -156,7 +158,7 @@ export async function renderUsers(state) {
     const c = data.counts;
     const tiles = [
       kpi('Active users', String(c.active), `${c.all} in total`),
-      kpi('Administrators', String(c.admins), 'hold both modules')
+      kpi('Administrators', String(c.admins), 'hold every module')
     ];
     options.modules.forEach((m) => {
       tiles.push(kpi(m.label, String(c.byModule[m.code] ?? 0), `${m.department} department`));
@@ -229,7 +231,7 @@ export async function renderUsers(state) {
       actions.appendChild(edit);
 
       /* Granting a module is the change made most often, so it is one click
-         rather than a trip through the whole form. An Admin holds both
+         rather than a trip through the whole form. An Admin holds them all
          through the role, so there is nothing to grant them. */
       if (!u.isAdmin) {
         const mods = el('<button class="btn btn-sm" style="margin-left:6px">Modules</button>');
@@ -353,7 +355,7 @@ export async function renderUsers(state) {
     const note = body.querySelector('[data-modulenote]');
     const roleHelp = body.querySelector('[data-rolehelp]');
 
-    /* An Admin holds both modules through the role. Saying so, and disabling
+    /* An Admin holds every module through the role. Saying so, and disabling
        the boxes, is clearer than letting somebody untick one and wonder why it
        made no difference.
 
@@ -383,7 +385,7 @@ export async function renderUsers(state) {
       }
 
       note.textContent = admin
-        ? 'An administrator holds both modules through the role itself, so these cannot be narrowed. Change the role first if that is what you want.'
+        ? 'An administrator holds every module through the role itself, so these cannot be narrowed. Change the role first if that is what you want.'
         : 'Pick at least one. A user with none can sign in and will see no stock at all.';
     };
     roleSel.onchange = syncRole;

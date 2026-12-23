@@ -62,9 +62,9 @@ eq("one module kept",
    userClean_({ Name: "Store Clerk", Email: "s@x.in", Role: "Read Only", Modules: ["RAW"] }, true, null).Modules,
    "RAW");
 
-eq("admin forced to both",
+eq("admin forced to every module",
    userClean_({ Name: "Boss", Email: "b@x.in", Role: "Admin", Modules: [] }, true, null).Modules,
-   "RAW,FG");
+   MODULE_CODES.join(","));
 
 eq("string modules accepted",
    userClean_({ Name: "Ann", Email: "a@x.in", Role: "Read Only", Modules: "Finished Goods" }, true, null).Modules,

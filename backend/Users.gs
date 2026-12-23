@@ -411,7 +411,7 @@ function usersSetModules(payload, session) {
 
   if (str(row['Role']) === 'Admin') {
     throw new Error(
-      str(row['Name']) + ' is an administrator, so both modules are held by the role itself. ' +
+      str(row['Name']) + ' is an administrator, so every module is held by the role itself. ' +
       'Change the role first if that access should be narrowed.'
     );
   }

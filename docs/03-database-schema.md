@@ -153,7 +153,7 @@ Cancelled and reversed rows are excluded. `Available = Current − Reserved`.
 | Issue rows priced at 0 | Rate captured on every movement |
 | No audit | `Audit_Log`, plus Created/Modified By and At |
 | No roles | `Role` in `User_Master`, enforced server-side |
-| One pile of stock for two departments | `Item Type` in `Item_Master` plus `Modules` in `User_Master`: every item-shaped read and write is filtered by the module the caller holds |
+| One pile of stock for three departments | `Item Type` in `Item_Master` plus `Modules` in `User_Master`: every item-shaped read and write is filtered by the module the caller holds |
 | Whole ledger read every time | `Stock_Snapshot` cache and server-side paging |
 | Double submission possible | `Idempotency_Keys` |
 | One vendor per session | `Batch ID` across many headers |
