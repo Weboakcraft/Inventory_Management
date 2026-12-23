@@ -1,0 +1,276 @@
+/**
+ * print.css — how a document looks on screen, and what reaches the paper.
+ *
+ * The screen styles are first; the @media print block at the bottom is the
+ * part that matters on a printer.
+ *
+ * Two decisions worth knowing about.
+ *
+ * Printing is forced to light ink on white. A dark theme on paper wastes toner
+ * and a pale grey note on white is unreadable, so every colour here is set
+ * explicitly for print rather than inherited from the theme.
+ *
+ * The notes block prints with the document. It is where the document admits
+ * what it could not know, and a caveat that only exists on screen is a caveat
+ * that does not exist.
+ */
+
+/* ---------------- on screen ---------------- */
+
+.doc-sheet {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-top: 16px;
+  display: grid;
+  gap: 18px;
+}
+
+.doc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 14px;
+}
+
+.doc-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.doc-meta {
+  min-width: 260px;
+  display: grid;
+  gap: 2px;
+}
+
+.doc-cancelled-tag {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 2px 10px;
+  border: 2px solid var(--danger);
+  color: var(--danger);
+  border-radius: 4px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-size: 0.8rem;
+}
+
+.doc-banner {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+  border: 1px solid transparent;
+}
+
+.doc-banner-danger {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.doc-banner-warn {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  border-color: var(--warning);
+}
+
+.doc-parties {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.doc-party {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+
+.doc-party-head {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+
+.doc-party-name {
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+
+.doc-lines {
+  /* The lines are the body of the document; they get the room. */
+  margin: 0;
+}
+
+.doc-foot {
+  display: grid;
+  gap: 18px;
+}
+
+.doc-totals {
+  margin-left: auto;
+  min-width: 320px;
+  display: grid;
+  gap: 4px;
+}
+
+.doc-grand {
+  border-top: 2px solid var(--border);
+  margin-top: 6px;
+  padding-top: 8px;
+  font-size: 1.1rem;
+}
+
+.doc-words {
+  text-align: right;
+  font-style: italic;
+}
+
+.doc-money,
+.doc-voucher {
+  margin-left: auto;
+  min-width: 320px;
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.doc-sign {
+  margin-top: 28px;
+  margin-left: auto;
+  width: 220px;
+  text-align: center;
+}
+
+.doc-sign-line {
+  border-bottom: 1px solid var(--text);
+  height: 44px;
+  margin-bottom: 6px;
+}
+
+.doc-reason {
+  padding-top: 4px;
+}
+
+@media (max-width: 720px) {
+  .doc-parties,
+  .doc-tax-summary {
+    grid-template-columns: 1fr;
+  }
+  .doc-sheet { padding: 16px; }
+  .doc-totals,
+  .doc-money,
+  .doc-voucher { min-width: 0; }
+}
+
+/* ---------------- on paper ---------------- */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  /* While printing a document, the document is the only thing on the page. */
+  body.printing-doc .sidebar,
+  body.printing-doc .topbar,
+  body.printing-doc .toasts,
+  body.printing-doc .doc-toolbar,
+  body.printing-doc .page > .page-title,
+  body.printing-doc #doc-picker,
+  body.printing-doc .card:has(#doc-picker),
+  body.printing-doc .btn {
+    display: none !important;
+  }
+
+  /* Everything in the page except the open document. The documents screen puts
+     the filters and the result list before #doc-view, so they go. */
+  body.printing-doc #doc-view ~ *,
+  body.printing-doc .page > div:not(#doc-view) {
+    display: none !important;
+  }
+
+  body.printing-doc .app,
+  body.printing-doc .main,
+  body.printing-doc .wrap,
+  body.printing-doc .page {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    background: #fff !important;
+  }
+
+  /* Light ink on white, whatever the theme is set to. */
+  body.printing-doc,
+  body.printing-doc * {
+    background: #fff !important;
+    color: #000 !important;
+    box-shadow: none !important;
+  }
+
+  body.printing-doc .doc-sheet {
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 14px;
+  }
+
+  body.printing-doc .doc-head,
+  body.printing-doc .doc-grand {
+    border-color: #000 !important;
+  }
+
+  body.printing-doc .doc-party,
+  body.printing-doc .tbl th,
+  body.printing-doc .tbl td,
+  body.printing-doc .doc-banner {
+    border-color: #777 !important;
+  }
+
+  body.printing-doc .doc-cancelled-tag,
+  body.printing-doc .doc-banner-danger {
+    border: 2px solid #000 !important;
+    font-weight: 700 !important;
+  }
+
+  /* A cancelled document must be unmistakable on paper, where colour may not
+     survive. The word is stamped across the sheet. */
+  body.printing-doc .doc-sheet:has(.doc-cancelled-tag)::before {
+    content: 'CANCELLED';
+    position: fixed;
+    top: 42%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-28deg);
+    font-size: 5rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    color: #000 !important;
+    opacity: 0.14;
+    z-index: 9999;
+    pointer-events: none;
+  }
+
+  /* The caveats print with the document. */
+  body.printing-doc .doc-notes {
+    border: 1px solid #777 !important;
+    border-radius: 0 !important;
+    page-break-inside: avoid;
+  }
+
+  body.printing-doc .doc-notes .card-head { padding-bottom: 0; }
+
+  body.printing-doc .tbl { font-size: 0.72rem; }
+  body.printing-doc .tbl thead { display: table-header-group; }
+  body.printing-doc .tbl tr { page-break-inside: avoid; }
+  body.printing-doc .table-wrap { overflow: visible !important; }
+
+  body.printing-doc .doc-sign { page-break-inside: avoid; }
+  body.printing-doc .doc-sign-line { border-bottom-color: #000 !important; }
+}

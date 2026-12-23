@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Inventory Management">
+  <rect width="64" height="64" rx="14" fill="#155eef"/>
+  <path d="M16 24.5 32 16l16 8.5v15L32 48l-16-8.5z" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M16 24.5 32 33l16-8.5M32 33v15" fill="none" stroke="#20c5f5" stroke-width="3.2" stroke-linejoin="round"/>
+</svg>
