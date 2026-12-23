@@ -36,11 +36,21 @@ file is named without the extension, and paste the contents:
 | `Util` | `backend/Util.gs` |
 | `Db` | `backend/Db.gs` |
 | `Auth` | `backend/Auth.gs` |
+| `Users` | `backend/Users.gs` |
 | `Stock` | `backend/Stock.gs` |
 | `Setup` | `backend/Setup.gs` |
+| `Masters` | `backend/Masters.gs` |
+| `Purchase` | `backend/Purchase.gs` |
+| `Sales` | `backend/Sales.gs` |
+| `Returns` | `backend/Returns.gs` |
+| `Payments` | `backend/Payments.gs` |
+| `Reports` | `backend/Reports.gs` |
+| `Documents` | `backend/Documents.gs` |
+| `StockApi` | `backend/StockApi.gs` |
 | `Api` | `backend/Api.gs` |
+| `Import` | `backend/Import.gs` |
 
-One file also works: paste all eight, in that order, into `Code.gs`. Apps
+One file also works: paste all eighteen, in that order, into `Code.gs`. Apps
 Script loads everything before it runs anything, so the split is for your
 reading comfort, not for the runtime.
 

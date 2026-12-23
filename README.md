@@ -40,13 +40,23 @@ convenience, never protection.
 ```
 backend/     Google Apps Script. Paste these files into the Script editor.
   Schema.gs    every tab and column — the single source of truth
-  Setup.gs     builds the database; run once
   Config.gs    build constants (nothing secret)
   Util.gs      ids, dates, money, locking
   Db.gs        read/write by header name, paging, audit, idempotency
-  Auth.gs      email OTP sign-in, signed sessions, role permissions
+  Auth.gs      email OTP sign-in, signed sessions, modules, role permissions
+  Users.gs     the Users & Access screen behind the API
   Stock.gs     the stock ledger engine
+  Setup.gs     builds the database and the maintenance menu; run once
+  Masters.gs   items, vendors, customers
+  Purchase.gs  purchases and purchase returns
+  Sales.gs     sales
+  Returns.gs   sales and purchase returns
+  Payments.gs  payments and receipts
+  Reports.gs   every report, derived on request
+  Documents.gs invoices and other printed documents
+  StockApi.gs  the stock screens behind the API
   Api.gs       the single HTTP entry point
+  Import.gs    one-off import of the old raw material register
 
 frontend/    Static site. Deployed to GitHub Pages.
   index.html

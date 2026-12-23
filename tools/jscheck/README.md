@@ -14,6 +14,7 @@ cscript //nologo //E:JScript tools\jscheck\syntax-check.js
 cscript //nologo //E:JScript tools\jscheck\test-modules.js
 cscript //nologo //E:JScript tools\jscheck\test-users.js
 cscript //nologo //E:JScript tools\jscheck\test-menu.js
+cscript //nologo //E:JScript tools\jscheck\test-import.js
 ```
 
 | File | Checks |
@@ -22,6 +23,7 @@ cscript //nologo //E:JScript tools\jscheck\test-menu.js
 | `test-modules.js` | the module layer in `Auth.gs`: parsing the `Modules` cell, mapping an `Item Type` to a module, which items and which documents a session may see, and every refusal. |
 | `test-users.js` | `Users.gs`: the field checks, and the three lockout guards — nobody changes their own role, the last active Admin survives, and a non-Admin always holds at least one module. |
 | `test-menu.js` | the guard in `Setup.gs` that lets the maintenance functions open a dialog only when they are run from the spreadsheet menu. Unguarded, `alert()` from the Script editor parks the run at "Paused" until it times out and throws away every write it made. |
+| `test-import.js` | the half of `Import.gs` that decides things: tidying the hand-typed names in the old raw material sheet, the item code it invents from a name, and what `importPlanRows_` would create, skip or report — including a name repeated in the old sheet, a stock figure below zero, and a second run finding everything already here. |
 | `es5-shim.js` | JScript is an ES3 engine. This adds `forEach`, `map`, `filter`, `indexOf`, `some`, `reduce`, `Object.keys`, `Array.isArray`, `String.trim` and `JSON`, which the code under test uses and the engine does not have. |
 
 Each harness stubs the Apps Script globals the file under test touches —

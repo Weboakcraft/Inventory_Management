@@ -372,6 +372,7 @@ var DEFAULT_SETTINGS = [
   ['OTP_MAX_ATTEMPTS',    '5',                   'Wrong OTP tries before the code is burnt'],
   ['SESSION_HOURS',       '48',                  'How long a login session lasts'],
   ['SNAPSHOT_REBUILD',    'AFTER_WRITE',         'AFTER_WRITE | SCHEDULED'],
+  ['LEGACY_RAW_SHEET_ID', '',                    'Spreadsheet the old raw material register lives in. Read by Import.gs. Blank = no import'],
   ['PAGE_SIZE',           '50',                  'Default rows per page in tables']
 ];
 

@@ -310,6 +310,9 @@ function onOpen() {
       .addItem('Set up / upgrade database', 'menuSetupDatabase')
       .addItem('Rebuild stock snapshot', 'menuRebuildStockSnapshot')
       .addSeparator()
+      .addItem('Raw material import - report only', 'menuImportRawReport')
+      .addItem('Raw material import - run it', 'menuImportRawRun')
+      .addSeparator()
       .addItem('Fill blank item types', 'menuBackfillItemTypes')
       .addItem('Who can reach what', 'menuShowAccess')
       .addToUi();
