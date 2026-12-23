@@ -130,7 +130,7 @@ function usersOptions(payload, session) {
         role: role,
         permissions: PERMISSIONS[role] || [],
         isAdmin: role === 'Admin',
-        /* Said plainly on the form: granting Admin grants both departments,
+        /* Said plainly on the form: granting Admin grants every department,
            whatever the module boxes are set to. */
         grantsAllModules: role === 'Admin'
       };

@@ -25,7 +25,7 @@ import {
 } from '../ui.js';
 
 const ROLE_BLURB = {
-  'Admin':              'Everything, both departments, and this screen.',
+  'Admin':              'Everything, every department, and this screen.',
   'Manager':            'Buy, sell, return, pay, adjust stock and edit masters.',
   'Purchase Operator':  'Enter purchases and purchase returns; edit vendors.',
   'Sales Operator':     'Enter sales and sales returns; edit customers.',

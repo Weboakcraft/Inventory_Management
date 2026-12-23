@@ -253,7 +253,7 @@ function makeMasterView(key) {
                 ? `<div class="field" style="min-width:170px">
                      <label for="m-type-${key}">Item type</label>
                      <select class="select" id="m-type-${key}" data-itemtype>
-                       <option value="all">Both departments</option>
+                       <option value="all">All departments</option>
                        ${options.itemTypes.map((t) =>
                          `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
                      </select>

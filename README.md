@@ -137,11 +137,11 @@ and return, the invoices and notes those produce, and the stock reports.
   filtered. Admin is also the only role that can reach Users & Access.
 - A user with **no** module can sign in and will see no stock at all. The Users
   screen says so in red, because it looks like a fault rather than a setting.
-- A **mixed document** — one invoice carrying two departments' stock — is
-  visible only to somebody holding both of them. Showing it with the
-  other department's lines dropped would misstate its totals, and showing it
-  whole would leak them. A department user cannot create one, because every
-  line is checked on the way in.
+- A **mixed document** — one invoice carrying more than one department's
+  stock — is visible only to somebody holding every department on it. Showing
+  it with the other departments' lines dropped would misstate its totals, and
+  showing it whole would leak them. A department user cannot create one,
+  because every line is checked on the way in.
 - **Company-wide money** — payments, receipts, the period summary, GST and
   ageing — is open only to an account holding every module. An invoice is
   settled whole, so there is no honest department share of it to show. Those

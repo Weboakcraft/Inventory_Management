@@ -35,8 +35,8 @@ var MOVEMENT_TYPES = {
  *
  * A role says what KIND of action a person may take. It does not say WHICH
  * stock they may take it on: that is the Modules column on User_Master, read
- * through MODULES in Auth.gs. The two are separate because the Store clerk and
- * the Production clerk do the same things, to different goods.
+ * through MODULES in Auth.gs. The two are separate because the Store clerk, the
+ * Production clerk and the Import clerk do the same things, to different goods.
  */
 var ROLES = ['Admin', 'Manager', 'Purchase Operator', 'Sales Operator', 'Inventory Operator', 'Read Only'];
 

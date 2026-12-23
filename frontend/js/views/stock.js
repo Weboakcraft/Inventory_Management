@@ -67,7 +67,7 @@ export async function renderStock(state) {
               ? `<div class="field" style="min-width:170px">
                    <label for="s-type">Item type</label>
                    <select class="select" id="s-type" data-itemtype>
-                     <option value="all">Both departments</option>
+                     <option value="all">All departments</option>
                      ${options.itemTypes.map((t) =>
                        `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
                    </select>
