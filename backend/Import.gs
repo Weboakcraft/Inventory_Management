@@ -13,6 +13,13 @@
  * the ledger would read as zero on every screen while claiming a figure in its
  * own row. Everything below goes through postMovements for that reason.
  *
+ * The script's OAuth scope is `spreadsheets.currentonly`, deliberately: it
+ * may touch its own spreadsheet and no other. Reading the old book directly
+ * would mean granting this web app every spreadsheet in the Drive, which is
+ * far too much to hand over for a one-off. So the old tab is copied into this
+ * spreadsheet first and read from there. That also leaves the exact figures
+ * that were imported sitting in the database, beside what they became.
+ *
  * The run is in two halves on purpose:
  *
  *   importRawMaterialReport()       reads both sheets and reports what it
@@ -23,14 +30,13 @@
  * code or the same name is skipped, never duplicated or topped up.
  */
 
-/** Which spreadsheet the old register lives in. Settings can point elsewhere. */
-function legacyRawSheetId_() {
-  return str(setting('LEGACY_RAW_SHEET_ID', ''));
+/** The tab in THIS spreadsheet holding the copied old register. */
+function legacyRawTab_() {
+  return str(setting('LEGACY_RAW_TAB', 'Legacy_Raw_Import'));
 }
 
-/** Tab and column names in that old sheet. */
+/** Which column is which in that tab, as the old sheet laid them out. */
 var LEGACY_RAW = {
-  tab: 'IMS',
   nameCol: 0,      // SKU (Item Name)
   inCol: 1,        // Total In
   outCol: 2,       // Total Out
@@ -145,18 +151,14 @@ function importPlanRows_(source, existing, opts) {
   return out;
 }
 
-/** Reads the old tab into the shape importPlanRows_ wants. */
+/** Reads the copied tab into the shape importPlanRows_ wants. */
 function legacyRawRows_() {
-  var id = legacyRawSheetId_();
-  if (!id) {
-    throw new Error('LEGACY_RAW_SHEET_ID is not set in Settings, so there is ' +
-                    'no old sheet to read.');
-  }
-
-  var book = SpreadsheetApp.openById(id);
-  var sheet = book.getSheetByName(LEGACY_RAW.tab);
+  var name = legacyRawTab_();
+  var sheet = SpreadsheetApp.getActive().getSheetByName(name);
   if (!sheet) {
-    throw new Error('The old sheet has no "' + LEGACY_RAW.tab + '" tab.');
+    throw new Error('There is no "' + name + '" tab in this spreadsheet. Copy ' +
+                    'the old register\'s IMS tab in under that name first, or ' +
+                    'point LEGACY_RAW_TAB in Settings at the tab you used.');
   }
 
   var values = sheet.getDataRange().getValues();
