@@ -14,6 +14,40 @@
  *   It writes headers only. No sample, dummy or example data is ever inserted.
  */
 
+/**
+ * True only while one of the Oakcraft IMS menu items is running.
+ *
+ * SpreadsheetApp.getUi() succeeds in a container-bound script even when the
+ * function is run from the Apps Script editor, so alert() there waits for a
+ * dialog nobody can answer: the run sits at "Paused" until it times out, and
+ * every write it made is thrown away. The menu wrappers at the bottom of this
+ * file are the only callers with a person in front of the sheet, so they are
+ * the only ones allowed to open a dialog.
+ */
+var FROM_MENU_ = false;
+
+/** Shows a dialog when, and only when, a menu item is being run. */
+function menuAlert_(title, message) {
+  if (!FROM_MENU_) return false;
+  try {
+    var ui = SpreadsheetApp.getUi();
+    ui.alert(title, message, ui.ButtonSet.OK);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/** Runs a maintenance function with its dialog turned on. */
+function fromMenu_(fn) {
+  FROM_MENU_ = true;
+  try {
+    return fn();
+  } finally {
+    FROM_MENU_ = false;
+  }
+}
+
 /** Creates every missing tab and column. Safe to run repeatedly. */
 function setupDatabase() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -48,11 +82,7 @@ function setupDatabase() {
     'Already correct: ' + report.untouched.length + ' tabs';
 
   Logger.log(message);
-  try {
-    SpreadsheetApp.getUi().alert('Oakcraft IMS — database ready', message, SpreadsheetApp.getUi().ButtonSet.OK);
-  } catch (e) {
-    /* No UI when run from the editor or a trigger. The log is enough. */
-  }
+  menuAlert_('Oakcraft IMS — database ready', message);
   return report;
 }
 
@@ -219,9 +249,7 @@ function backfillItemTypes() {
     : 'Nothing to do: every one of the ' + rows.length + ' items already has an item type.';
 
   Logger.log(message);
-  try {
-    SpreadsheetApp.getUi().alert('Item types', message, SpreadsheetApp.getUi().ButtonSet.OK);
-  } catch (e) { /* no UI when run from the editor */ }
+  menuAlert_('Item types', message);
   return { filled: filled, total: rows.length, itemType: fallback };
 }
 
@@ -242,10 +270,36 @@ function showAccess() {
 
   var message = 'x = inactive\n\n' + lines.join('\n');
   Logger.log(message);
-  try {
-    SpreadsheetApp.getUi().alert('Who can reach what', message, SpreadsheetApp.getUi().ButtonSet.OK);
-  } catch (e) { /* no UI when run from the editor */ }
+  menuAlert_('Who can reach what', message);
   return lines;
+}
+
+/**
+ * The menu items. Each one turns dialogs on, runs the real function and turns
+ * them off again, so the same function stays silent when it is run from the
+ * Apps Script editor.
+ */
+function menuSetupDatabase() {
+  return fromMenu_(setupDatabase);
+}
+
+function menuBackfillItemTypes() {
+  return fromMenu_(backfillItemTypes);
+}
+
+function menuShowAccess() {
+  return fromMenu_(showAccess);
+}
+
+function menuRebuildStockSnapshot() {
+  return fromMenu_(function () {
+    var result = rebuildStockSnapshot();
+    menuAlert_(
+      'Stock snapshot',
+      'Rebuilt for ' + result.items + ' item(s) at ' + result.updatedAt + '.'
+    );
+    return result;
+  });
 }
 
 /** Adds an IMS menu to the spreadsheet for convenience. */
@@ -253,11 +307,11 @@ function onOpen() {
   try {
     SpreadsheetApp.getUi()
       .createMenu('Oakcraft IMS')
-      .addItem('Set up / upgrade database', 'setupDatabase')
-      .addItem('Rebuild stock snapshot', 'rebuildStockSnapshot')
+      .addItem('Set up / upgrade database', 'menuSetupDatabase')
+      .addItem('Rebuild stock snapshot', 'menuRebuildStockSnapshot')
       .addSeparator()
-      .addItem('Fill blank item types', 'backfillItemTypes')
-      .addItem('Who can reach what', 'showAccess')
+      .addItem('Fill blank item types', 'menuBackfillItemTypes')
+      .addItem('Who can reach what', 'menuShowAccess')
       .addToUi();
   } catch (e) { /* ignore */ }
 }
