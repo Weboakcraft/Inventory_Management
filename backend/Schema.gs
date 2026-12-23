@@ -373,6 +373,7 @@ var DEFAULT_SETTINGS = [
   ['SESSION_HOURS',       '48',                  'How long a login session lasts'],
   ['SNAPSHOT_REBUILD',    'AFTER_WRITE',         'AFTER_WRITE | SCHEDULED'],
   ['LEGACY_RAW_TAB',      'Legacy_Raw_Import',   'Tab in THIS spreadsheet holding the copied old raw material register. Read by Import.gs'],
+  ['LEGACY_RATE_TAB',     'Opening_Rates',       'Tab holding hand-entered opening rates for that import. Blank rate = no rate'],
   ['PAGE_SIZE',           '50',                  'Default rows per page in tables']
 ];
 

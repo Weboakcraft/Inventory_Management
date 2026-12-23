@@ -35,6 +35,11 @@ function legacyRawTab_() {
   return str(setting('LEGACY_RAW_TAB', 'Legacy_Raw_Import'));
 }
 
+/** The tab holding the hand-entered opening rates, if there is one. */
+function legacyRateTab_() {
+  return str(setting('LEGACY_RATE_TAB', 'Opening_Rates'));
+}
+
 /** Which column is which in that tab, as the old sheet laid them out. */
 var LEGACY_RAW = {
   nameCol: 0,      // SKU (Item Name)
@@ -76,7 +81,10 @@ function importItemCode_(name) {
  *
  * source:   [{ name, totalIn, totalOut, current }] straight from the old tab
  * existing: { codes: {CODE: true}, names: {NAMEKEY: true} } already here
- * opts:     { includeZero: bool, openingRate: number, itemType, uom }
+ * opts:     { includeZero: bool, openingRate: number, rates, itemType, uom }
+ *           rates is { NAMEKEY: rate } and beats openingRate wherever it
+ *           holds one above zero, so a rate list can cover some items and
+ *           not others.
  *
  * Returns { create: [...], blank: n, duplicate: [...], already: [...],
  *           negative: [...], zero: n, totalQty: n }
@@ -87,6 +95,7 @@ function importPlanRows_(source, existing, opts) {
   opts = opts || {};
   var includeZero = opts.includeZero !== false;
   var openingRate = num(opts.openingRate);
+  var rates = opts.rates || {};
   var itemType = str(opts.itemType) || MODULES.RAW.itemType;
   var uom = str(opts.uom) || 'PCS';
 
@@ -95,7 +104,7 @@ function importPlanRows_(source, existing, opts) {
 
   var out = {
     create: [], blank: 0, duplicate: [], already: [],
-    negative: [], zero: 0, totalQty: 0
+    negative: [], zero: 0, totalQty: 0, rated: 0, totalValue: 0
   };
   var seenNames = {};
   var usedCodes = {};
@@ -134,14 +143,22 @@ function importPlanRows_(source, existing, opts) {
     }
     usedCodes[code] = true;
 
+    /* A rate of zero is no rate, not a free item, so it falls back rather
+       than valuing the stock at nothing. The rule lives here so it holds
+       however the rates arrived. */
+    var listed = num(rates[key]);
+    var rate = listed > 0 ? listed : openingRate;
+    if (listed > 0) out.rated++;
+
     out.totalQty += opening;
+    out.totalValue += opening * rate;
     out.create.push({
       code: code,
       name: name,
       itemType: itemType,
       uom: uom,
       opening: opening,
-      openingRate: openingRate,
+      openingRate: rate,
       legacyIn: num(row.totalIn),
       legacyOut: num(row.totalOut),
       legacyCurrent: current
@@ -176,6 +193,30 @@ function legacyRawRows_() {
   return rows;
 }
 
+/**
+ * The rate list, if somebody has filled one in.
+ *
+ * Column A is the item name as the old sheet spells it, column B the rate
+ * per unit. A blank or missing rate is not an error: that item falls back to
+ * the rate in opts, which is zero unless told otherwise. So a list covering
+ * the items worth valuing is enough, and the rest come in at zero and take
+ * their value from the first purchase instead.
+ */
+function legacyRates_() {
+  var sheet = SpreadsheetApp.getActive().getSheetByName(legacyRateTab_());
+  if (!sheet) return {};
+
+  var values = sheet.getDataRange().getValues();
+  var rates = {};
+  for (var i = 1; i < values.length; i++) {   // row 1 is the header
+    var key = importNameKey_(values[i][0]);
+    if (!key) continue;
+    var rate = num(values[i][1]);
+    if (rate > 0) rates[key] = rate;
+  }
+  return rates;
+}
+
 /** What is already here, so nothing is imported twice. */
 function existingItemKeys_() {
   var items = dbRead('Item_Master');
@@ -192,6 +233,17 @@ function existingItemKeys_() {
 
 /** The plan, read from the real sheets. Writes nothing. */
 function importRawMaterialPlan_(opts) {
+  opts = opts || {};
+  if (!opts.rates) {
+    opts = {
+      includeZero: opts.includeZero,
+      openingRate: opts.openingRate,
+      itemType:    opts.itemType,
+      uom:         opts.uom,
+      email:       opts.email,
+      rates:       legacyRates_()
+    };
+  }
   return importPlanRows_(legacyRawRows_(), existingItemKeys_(), opts);
 }
 
@@ -203,6 +255,8 @@ function importPlanSummary_(plan) {
     'Already here, skipped: ' + plan.already.length,
     'Repeated in the old sheet: ' + plan.duplicate.length,
     'Zero stock: ' + plan.zero,
+    'Rates found in the list: ' + plan.rated +
+      ', opening value in total: ' + plan.totalValue,
     'Negative in the old sheet, created empty: ' + plan.negative.length
   ];
   if (plan.negative.length) {

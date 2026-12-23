@@ -155,6 +155,60 @@ check('rate passes through', rated.create[0].openingRate, 12.5);
 check('unit passes through', rated.create[0].uom, 'MTR');
 check('type passes through', rated.create[0].itemType, 'Finished Goods');
 
+/* ---------- a rate list beats the single rate ---------- */
+
+/* The list is keyed the same way names are compared, so the sloppy spelling
+   in the old sheet still finds its rate. */
+var RATES = {};
+RATES[importNameKey_('black net fabric')] = 40;
+RATES[importNameKey_('  Duplex Box Big')] = 7.5;
+
+var priced = importPlanRows_(SOURCE, { codes: {}, names: {} },
+                             { openingRate: 1, rates: RATES });
+var byName2 = {};
+for (var r2 = 0; r2 < priced.create.length; r2++) {
+  byName2[priced.create[r2].name] = priced.create[r2];
+}
+check('a listed item takes its listed rate',
+      byName2['BLACK NET FABRIC'].openingRate, 40);
+check('the list is matched however the name is typed',
+      byName2['Duplex Box Big'].openingRate, 7.5);
+check('an item off the list keeps the fallback rate',
+      byName2['Net fabric'].openingRate, 1);
+check('only items found in the list are counted', priced.rated, 2);
+
+/* Worked out from the plan itself, so the fixture can grow without the sum
+   here going stale. */
+var wantValue = 0;
+for (var v = 0; v < priced.create.length; v++) {
+  wantValue += priced.create[v].opening * priced.create[v].openingRate;
+}
+check('opening value uses each item own rate', priced.totalValue, wantValue);
+check('and the listed rates really are in it',
+      wantValue >= 332 * 40, true);
+
+/* A rate of zero in the list is no rate at all, not a free item. */
+var ZERO = {};
+ZERO[importNameKey_('BLACK NET FABRIC')] = 0;
+var zeroed = importPlanRows_(SOURCE, { codes: {}, names: {} },
+                             { openingRate: 5, rates: ZERO });
+check('a zero in the list falls back', zeroed.create[0].openingRate, 5);
+
+/* With no list at all, everything is on the single rate. */
+var flat = importPlanRows_(SOURCE, { codes: {}, names: {} }, { openingRate: 3 });
+check('no list means one rate for all', flat.create[0].openingRate, 3);
+check('and none of them counts as found in a list', flat.rated, 0);
+
+/* An item created empty because the old sheet went negative carries no
+   value, whatever the rate list says. */
+var NEG = {};
+NEG[importNameKey_('FAN BASE BASE')] = 100;
+var negPriced = importPlanRows_([{ name: 'FAN BASE BASE', current: -3 }],
+                                { codes: {}, names: {} }, { rates: NEG });
+check('a negative item is still created empty',
+      negPriced.create[0].opening, 0);
+check('so it adds nothing to the opening value', negPriced.totalValue, 0);
+
 /* ---------- running it twice changes nothing ---------- */
 
 /* What Item_Master would hold afterwards: what was there, plus what the
@@ -176,6 +230,12 @@ check('and reports them all as already here', second.already.length, 5);
 var text = importPlanSummary_(plan);
 check('summary names the count', text.indexOf('Would create: 4') >= 0, true);
 check('summary names the negative item', text.indexOf('FAN BASE BASE') >= 0, true);
+check('summary names the opening value',
+      importPlanSummary_(priced).indexOf('opening value in total: ' +
+        wantValue) >= 0, true);
+check('summary names how many rates were found',
+      importPlanSummary_(priced).indexOf('Rates found in the list: 2') >= 0,
+      true);
 
 WScript.Echo(passed + ' passed, ' + failed + ' failed');
 WScript.Quit(failed ? 1 : 0);
