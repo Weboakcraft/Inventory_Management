@@ -299,7 +299,11 @@ function importRawMaterialOpeningStock(opts) {
              negative: plan.negative.length, totalQty: 0 };
   }
 
-  var who = str(opts.email) || Session.getActiveUser().getEmail() || 'import';
+  /* Everywhere else the actor comes from the signed-in app session. A menu
+     run has none, and Session.getActiveUser needs a scope this script does
+     not ask for, so the audit line says plainly that it was the importer
+     rather than naming a person it cannot actually identify. */
+  var who = str(opts.email) || 'raw material import';
   var session = { email: who };
   var stamp = today_();
 
